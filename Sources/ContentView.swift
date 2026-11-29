@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var showEditor = false
     @State private var showAIAccount = false
     @State private var showPlaybackSettings = false
+    @State private var isOpeningSample = false
 
     var body: some View {
         NavigationView {
@@ -190,17 +191,45 @@ struct ContentView: View {
 
     private var emptyEpisodeCard: some View {
         AgoraCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 Text("Choose a podcast to begin")
                     .font(AgoraTheme.cardValueFont)
                     .foregroundColor(AgoraTheme.ink)
-                Text("Open the episode editor and paste an Apple Podcasts link or a direct audio link.")
+                Text("Import a podcast with your own AI account, or try a ready-made sample episode from Inside The Agora LA. The sample needs no AI account.")
                     .font(AgoraTheme.bodyFont)
                     .foregroundColor(AgoraTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    openSampleEpisode()
+                } label: {
+                    HStack {
+                        Image(systemName: "play.circle.fill")
+                        Text("Try the Sample Episode")
+                        Spacer()
+                    }
+                }
+                .buttonStyle(AgoraPillButtonStyle())
+                .disabled(isOpeningSample)
+                .accessibilityHint("Opens a sample episode with questions already prepared")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 16)
+    }
+
+    private func openSampleEpisode() {
+        guard !isOpeningSample else { return }
+        isOpeningSample = true
+        Task { @MainActor in
+            defer { isOpeningSample = false }
+            await episodeStore.loadLibraryIfNeeded()
+            guard !episodeStore.selectEpisode(id: MockEpisodeProvider.sampleEpisodeID) else { return }
+            do {
+                try await episodeStore.saveEpisode(MockEpisodeProvider.sampleEpisode, makeActive: true)
+            } catch {
+                episodeStore.saveError = "The sample episode could not be saved on this iPhone. Please try again."
+            }
+        }
     }
 
     private var pointsCard: some View {

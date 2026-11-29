@@ -340,10 +340,10 @@
 		3A1CEFA745FE4D09B6D677B8 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				AGORA_API_BASE_URL = "https://agora-api-production-0aa0.up.railway.app";
+				AGORA_API_BASE_URL = "";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 46YPJ6ZY6P;
 				INFOPLIST_FILE = TheAgoraLA/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -351,7 +351,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.theagora.la;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -362,10 +362,10 @@
 		D589E4B8B8424B55A0F91945 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				AGORA_API_BASE_URL = "https://agora-api-production-0aa0.up.railway.app";
+				AGORA_API_BASE_URL = "";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 46YPJ6ZY6P;
 				INFOPLIST_FILE = TheAgoraLA/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -373,7 +373,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.theagora.la;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

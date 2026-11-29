@@ -471,4 +471,46 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertTrue(h.vm.audioManager.playbackIsHeld)
     }
 
+    func testBundledSampleEpisodeIsReadyWithoutAnAIAccount() throws {
+        let sample = MockEpisodeProvider.sampleEpisode
+        XCTAssertFalse(sample.audioURL.isFileURL)
+        XCTAssertEqual(sample.audioURL.scheme, "https")
+        XCTAssertFalse((sample.summary ?? "").isEmpty)
+        XCTAssertGreaterThanOrEqual(sample.prompts.count, PodcastPromptPolicy.minimumCount(for: sample.durationSeconds ?? 0))
+        XCTAssertEqual(Set(sample.prompts.map(\.id)).count, sample.prompts.count)
+
+        let segments = TranscriptTiming.segments(in: sample.transcript ?? "")
+        let lastEnd = try XCTUnwrap(segments.last?.end)
+        XCTAssertLessThanOrEqual(lastEnd, (sample.durationSeconds ?? 0) + 1)
+        var previous = 0.0
+        for prompt in sample.prompts {
+            XCTAssertTrue(prompt.timingVerified)
+            XCTAssertGreaterThan(prompt.timestampSeconds, previous)
+            XCTAssertLessThanOrEqual(prompt.timestampSeconds, lastEnd)
+            // Each check-in waits for the end of a spoken sentence, never mid-passage.
+            XCTAssertTrue(segments.contains { abs($0.end - prompt.timestampSeconds) < 0.01 }, prompt.question)
+            XCTAssertFalse(prompt.expectedAnswer.isEmpty)
+            previous = prompt.timestampSeconds
+        }
+    }
+
+    func testSampleEpisodeCanBeAddedAndReopenedFromTheLibrary() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("agora-sample-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        temporaryFiles.append(directory)
+
+        let store = EpisodeStore(storageDirectory: directory)
+        await store.loadLibraryIfNeeded()
+        XCTAssertFalse(store.selectEpisode(id: MockEpisodeProvider.sampleEpisodeID))
+        try await store.saveEpisode(MockEpisodeProvider.sampleEpisode, makeActive: true)
+        XCTAssertEqual(store.episode.id, MockEpisodeProvider.sampleEpisodeID)
+
+        let reopened = EpisodeStore(storageDirectory: directory)
+        await reopened.loadLibraryIfNeeded()
+        XCTAssertEqual(reopened.episode.id, MockEpisodeProvider.sampleEpisodeID)
+        XCTAssertEqual(reopened.savedEpisodes.filter { $0.id == MockEpisodeProvider.sampleEpisodeID }.count, 1)
+        XCTAssertEqual(reopened.episode.prompts.count, MockEpisodeProvider.sampleEpisode.prompts.count)
+        XCTAssertTrue(reopened.selectEpisode(id: MockEpisodeProvider.sampleEpisodeID))
+    }
+
 }

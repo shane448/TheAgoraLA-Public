@@ -5,7 +5,7 @@
 - App name: Agora Interactive Podcast
 - Bundle ID: com.theagora.la
 - SKU: THEAGORALA-IOS-001
-- Version: 1.0.2 (build 3)
+- Version: 1.0.3 (build 6)
 - Primary language: English (U.S.)
 - Primary category: Education
 - Secondary category: Entertainment
@@ -35,7 +35,8 @@ Answer in your own words and receive a clear score plus specific feedback about 
 
 WHAT YOU CAN DO
 
-- Paste public podcast and episode links, including Apple Podcasts links
+- Try a built-in sample episode with questions ready, no AI account needed
+- Paste public podcast and episode links, including Spotify and Apple Podcasts links
 - Import episode titles and available podcast details
 - Generate a concise, useful episode brief
 - View the full transcript

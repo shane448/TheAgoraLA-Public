@@ -1,37 +1,24 @@
-# App Review Notes - Agora Interactive Podcast 1.0.2 (3)
+# App Review Notes - Agora Interactive Podcast 1.0.3 (6)
 
-Agora Interactive Podcast is a podcast-learning app. A listener imports a public episode, connects their own OpenRouter credential, and prepares a full transcript, summary and episode-specific questions. Questions are scheduled after their supporting audio passages. Answers receive a score and constructive feedback.
+Paste the section below into App Store Connect's App Review notes. No demo
+account or review key is needed. Do not put any provider key in App Store
+Connect, this file, or GitHub.
 
-## Required Review Access
+---
 
-Before submission, provide a working, prefunded regular OpenRouter API key in App Store Connect's confidential review information. Do not put it in source control or this file. Budget-cap the key but allow enough credit to analyze the supplied review episode and grade several answers. Verify this exact key and episode from the submitted TestFlight build.
+Agora Interactive Podcast turns podcast episodes into listening sessions with check-in questions and feedback. It is free and made by The Agora LA, a 501(c)(3) nonprofit. There are no in-app purchases, ads, or Agora accounts.
 
-The current build does not contain an offline sample lesson or an account-free demonstration of live AI. Do not tell reviewers to look for one. Until the dedicated review credential is supplied, review access is not ready.
+NO SIGN-IN NEEDED: a sample episode is built in. It comes from our own podcast, Inside The Agora LA, with its transcript, summary and questions already prepared, so the listening and check-in experience works without any AI account.
 
-## Review Steps
+1. Launch the app and tap "Try the Sample Episode".
+2. Tap Play. The first check-in is at 4:47; you can drag the timeline to about 4:40 to reach it quickly. Playback pauses and the question is read aloud.
+3. Type or speak an answer and submit it. Without a connected AI account, the answer is scored on the iPhone and the feedback says it is an offline estimate.
+4. Optional: with Complete Hands-Free on, allow microphone and speech recognition and answer aloud. You can say "Repeat the question", "Start over" or "Skip this question".
+5. "Edit Episode & Prompts" shows the summary, transcript and questions. "Agora Points" shows progress.
 
-1. Open AI Setup using the brain button. Read the disclosure and enable **Allow AI processing**.
-2. Select **I Already Have an API Key**, paste the confidential review key, and choose **Verify & Connect**.
-3. Leave the recommended analysis quality selected and return to the player.
-4. Choose **Import a Podcast** and paste the exact public review-episode URL provided in the confidential review information. Choose **Import, Analyze & Save**.
-5. Wait for the cloud job or return to the app later. Long episodes can take several minutes.
-6. Play the episode or seek forward to a generated question's time. Enter a response and choose **Submit**. The score and feedback refer to that episode's supported answer.
-7. Optional: enable **Complete Hands-Free**, grant microphone and speech recognition permissions, and answer aloud. Narration can be stopped. Say **Repeat the question**, **Start over**, or **Skip this question**.
-8. Open Episode Setup and its backlog to submit multiple episodes, retry failed work, or choose a finished episode.
-9. AI Setup allows revoking AI-processing permission, disconnecting the provider key and deleting cloud data.
+BRING YOUR OWN AI (optional): importing new episodes and AI-written feedback use the listener's own OpenRouter account (openrouter.ai), which gives access to models from several AI companies. In AI Setup (the key button, top right), the listener allows AI processing and then connects OpenRouter automatically or pastes their own OpenRouter API key. OpenRouter bills the listener directly; The Agora sells no credits and receives no payment. Because every listener uses their own provider account, the app has no shared key; the built-in sample shows the full experience. To try an import, connect any funded OpenRouter account, tap "Import a Podcast", paste https://open.spotify.com/episode/6cgOTIoE7u1oMRKxjnUWFR (19 minutes, our own podcast) and choose "Import, Analyze & Save".
 
-## Data And Costs
-
-AI processing requires explicit permission. The provider key is stored in the device Keychain. Cloud jobs use an encrypted temporary copy, removed on completion, failure or cancellation. Job data expires seven days after creation; scheduled cleanup also removes uncollected results. Answer grading goes directly from the app to OpenRouter. Apple speech recognition can process spoken answers. Provider privacy terms apply separately.
-
-The app has no in-app purchase or Agora subscription. Cloud analysis uses the listener-authorized provider account; a prefunded review credential prevents reviewers from having to buy credits. An optional donation is not required to use any feature.
-
-## Content And Verification
-
-Use a short public episode for which Agora has permission to process the content. Confirm the publisher's terms and include the episode's actual URL in confidential review information. Do not promise support for inaccessible, subscription-only or DRM-protected audio.
+DATA: AI processing needs explicit permission and can be turned off in AI Setup. The provider key is stored in the iPhone Keychain. In this version, analysis runs on the iPhone and sends podcast audio, transcripts and answers directly to OpenRouter; nothing is sent to an Agora server. Spoken answers use Apple speech recognition.
 
 Support: https://the-agora-la-app.shareid.chatgpt.site/support
-
 Privacy: https://the-agora-la-app.shareid.chatgpt.site/privacy
-
-Contact: support@theagorala.com
