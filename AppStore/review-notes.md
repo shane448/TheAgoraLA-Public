@@ -8,7 +8,7 @@ Connect, this file, or GitHub.
 
 Agora Interactive Podcast turns podcast episodes into listening sessions with check-in questions and feedback. It is free and made by The Agora LA, a 501(c)(3) nonprofit. There are no in-app purchases, ads, or Agora accounts.
 
-NO SIGN-IN NEEDED: a sample episode is built in. It comes from our own podcast, Inside The Agora LA, with its transcript, summary and questions already prepared, so the listening and check-in experience works without any AI account.
+NO SIGN-IN NEEDED: a sample episode is built in. It comes from our own podcast, Inside The Agora LA (all rights reserved by The Agora LA), with its transcript, summary and questions already prepared, so the listening and check-in experience works without any AI account.
 
 1. Launch the app and tap "Try the Sample Episode".
 2. Tap Play. The first check-in is at 4:47; you can drag the timeline to about 4:40 to reach it quickly. Playback pauses and the question is read aloud.
