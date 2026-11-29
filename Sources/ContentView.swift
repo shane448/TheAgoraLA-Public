@@ -40,6 +40,8 @@ struct ContentView: View {
                     }
                     .padding(.top, 20)
                     .padding(.bottom, 32)
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
                 }
             }
             .navigationBarHidden(true)
@@ -92,6 +94,7 @@ struct ContentView: View {
                 await aiAccount.refreshConnectionStatus()
             }
         }
+        .navigationViewStyle(.stack)
     }
 
     private var hasConfiguredEpisode: Bool {

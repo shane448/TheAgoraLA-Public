@@ -36,5 +36,6 @@ struct EpisodeTranscriptView: View {
                 }
             }
         }
+        .navigationViewStyle(.stack)
     }
 }

@@ -409,6 +409,7 @@ struct PlaybackSettingsView: View {
                 }
             }
         }
+        .navigationViewStyle(.stack)
     }
 
     private var interactiveSettings: some View {
