@@ -36,6 +36,15 @@ export default function PrivacyPage() {
           Agora job service and erased after that job completes or fails.
         </li>
         <li>
+          If you use free AI credits from The Agora: a random installation
+          identifier created by the app, an anonymous Apple DeviceCheck token,
+          and your network address. The free-credits service stores only
+          one-way hashes of the identifier and network address, uses them to
+          give each device one free allowance and to prevent abuse, and keeps
+          the OpenRouter reference for the capped key it issued, never the key
+          itself.
+        </li>
+        <li>
           App preferences, saved episode material, generated questions,
           answers, and Agora Points stored locally on your device.
         </li>
@@ -67,9 +76,14 @@ export default function PrivacyPage() {
         the app to OpenRouter using the provider access you authorized.
       </p>
       <p>
-        The Agora does not sell AI credits, collect payments, or receive a share
-        of provider charges. You manage any AI-provider account and billing
-        relationship separately from the app.
+        New listeners can start with free AI credits paid for by The Agora.
+        The free-credits service issues an OpenRouter key with a spending cap
+        that is stored in your iPhone Keychain, and your AI requests go
+        directly to OpenRouter with it, as they would with your own account.
+        When the free credits are used up, you can connect your own AI-provider
+        account. The Agora does not sell AI credits, collect payments, or
+        receive a share of provider charges. You manage any AI-provider account
+        and billing relationship separately from the app.
       </p>
 
       <h2>Retention and deletion</h2>

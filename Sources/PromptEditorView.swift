@@ -44,6 +44,7 @@ struct PromptEditorView: View {
     @State private var analysisErrorMessage = ""
     @State private var showAnalysisError = false
     @State private var showProviderCreditsAction = false
+    @State private var showConnectOwnAIAction = false
     @State private var transcriptExpanded = false
     @State private var selectedPromptCount = 5
     @State private var promptCountMode: PromptCountMode = .automatic
@@ -90,7 +91,7 @@ struct PromptEditorView: View {
 
             AgoraCard {
                 HStack(spacing: 12) {
-                    Image(systemName: hasUsableAI ? "checkmark.shield.fill" : "person.badge.key.fill")
+                    Image(systemName: hasUsableAI || aiAccount.canStartFreeCredits ? "checkmark.shield.fill" : "person.badge.key.fill")
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundColor(AgoraTheme.accent)
                     VStack(alignment: .leading, spacing: 3) {
@@ -102,7 +103,7 @@ struct PromptEditorView: View {
                             .foregroundColor(AgoraTheme.inkMuted)
                     }
                     Spacer()
-                    Button(hasUsableAI ? "Manage" : "Set Up") {
+                    Button(hasUsableAI || aiAccount.canStartFreeCredits ? "Manage" : "Set Up") {
                         showAIAccount = true
                     }
                     .buttonStyle(AgoraOutlineButtonStyle())
@@ -489,13 +490,21 @@ struct PromptEditorView: View {
         } message: {
             Text("Paste one complete podcast page, public RSS feed, or direct audio link.")
         }
-        .alert("Podcast Analysis", isPresented: $showAnalysisError) {
-            if showProviderCreditsAction {
-                Button("Open Provider Credits") {
-                    openURL(AppLinks.providerCredits)
+        .alert(showConnectOwnAIAction ? "Free AI Credits Used Up" : "Podcast Analysis", isPresented: $showAnalysisError) {
+            if showConnectOwnAIAction {
+                Button("Connect My AI") {
+                    resumeImportAfterConnection = true
+                    showAIAccount = true
                 }
+                Button("Not Now", role: .cancel) {}
+            } else {
+                if showProviderCreditsAction {
+                    Button("Open Provider Credits") {
+                        openURL(AppLinks.providerCredits)
+                    }
+                }
+                Button("OK", role: .cancel) {}
             }
-            Button("OK", role: .cancel) {}
         } message: {
             Text(analysisErrorMessage)
         }
@@ -633,13 +642,23 @@ struct PromptEditorView: View {
     }
 
     private var aiAccessTitle: String {
-        aiAccount.isConnected ? "Your AI is connected" : "Connect your AI"
+        if aiAccount.isUsingFreeCredits { return "Free AI credits from The Agora" }
+        if aiAccount.isConnected { return "Your AI is connected" }
+        if aiAccount.canStartFreeCredits { return "Free AI credits included" }
+        return "Connect your AI"
     }
 
     private var aiAccessDetail: String {
-        aiAccount.isConnected
-            ? "Analysis is billed directly to the provider account you connected."
-            : "The Agora is free. Connect a provider account to run transcript analysis."
+        if aiAccount.isUsingFreeCredits {
+            if let remaining = aiAccount.freeCreditsRemainingUSD {
+                return "The Agora is covering your AI usage (\(AgoraFreeCredits.formatted(remaining)) left). Connect your own AI anytime."
+            }
+            return "The Agora is covering your AI usage for now. Connect your own AI anytime."
+        }
+        if aiAccount.isConnected { return "Analysis is billed directly to the provider account you connected." }
+        if aiAccount.canStartFreeCredits { return "The Agora covers your first AI usage. Just import a podcast, no setup needed." }
+        if aiAccount.freeCreditsUsedUp { return AgoraFreeCredits.usedUpMessage }
+        return "The Agora is free. Connect a provider account to run transcript analysis."
     }
 
     @MainActor
@@ -679,15 +698,41 @@ struct PromptEditorView: View {
             showInvalidURL = true
             return
         }
-        switch AIProcessingConsent.nextStep(isConnected: hasUsableAI, allowsProcessing: aiAccount.allowsAIProcessing) {
+        switch AIProcessingConsent.nextStep(
+            isConnected: hasUsableAI,
+            allowsProcessing: aiAccount.allowsAIProcessing,
+            freeCreditsAvailable: aiAccount.canStartFreeCredits
+        ) {
         case .askPermission:
             showAIProcessingConsent = true
+        case .startFreeCredits:
+            resumeImportAfterConnection = false
+            importTask = Task { await startFreeCreditsThenImport() }
         case .connectAccount:
             resumeImportAfterConnection = true
             showAIAccount = true
         case .analyze:
             resumeImportAfterConnection = false
             importTask = Task { await importAndSaveEpisode() }
+        }
+    }
+
+    /// Starts The Agora's free credits for a new listener, then continues the same import.
+    /// If free credits cannot start, AI Setup opens and explains why.
+    @MainActor
+    private func startFreeCreditsThenImport() async {
+        isResolving = true
+        importStatusText = "Starting your free AI credits from The Agora..."
+        do {
+            try await aiAccount.startFreeCredits()
+            isResolving = false
+            await importAndSaveEpisode()
+        } catch {
+            isResolving = false
+            importTask = nil
+            importStatusText = ""
+            resumeImportAfterConnection = true
+            showAIAccount = true
         }
     }
 
@@ -988,12 +1033,24 @@ struct PromptEditorView: View {
             return
         }
         analysisErrorMessage = error.localizedDescription
+        if case OpenRouterClientError.freeCreditsUsedUp = error {
+            aiAccount.freeCreditsNoticePending = false
+            analysisErrorMessage = freeCreditsUsedUpExplanation
+            showConnectOwnAIAction = true
+        } else {
+            showConnectOwnAIAction = false
+        }
         if case OpenRouterClientError.insufficientCredits = error {
             showProviderCreditsAction = true
         } else {
             showProviderCreditsAction = false
         }
         showAnalysisError = true
+    }
+
+    private var freeCreditsUsedUpExplanation: String {
+        let covered = aiAccount.freeCreditsAllowanceUSD.map { "your first \(AgoraFreeCredits.formatted($0)) of" } ?? "your first"
+        return "The Agora covered \(covered) AI usage, and those free credits are now used up. To keep going, connect your own AI account. It takes about a minute, and this episode will continue once you're connected."
     }
 
     @MainActor

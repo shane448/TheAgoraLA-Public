@@ -1,4 +1,4 @@
-# App Review Notes - Agora Interactive Podcast 1.0.3 (6)
+# App Review Notes - Agora Interactive Podcast 1.0.4 (7)
 
 Paste the section below into App Store Connect's App Review notes. No demo
 account or review key is needed. Do not put any provider key in App Store
@@ -16,9 +16,9 @@ NO SIGN-IN NEEDED: a sample episode is built in. It comes from our own podcast, 
 4. Optional: with Complete Hands-Free on, allow microphone and speech recognition and answer aloud. You can say "Repeat the question", "Start over" or "Skip this question".
 5. "Edit Episode & Prompts" shows the summary, transcript and questions. "Agora Points" shows progress.
 
-BRING YOUR OWN AI (optional): importing new episodes and AI-written feedback use the listener's own OpenRouter account (openrouter.ai), which gives access to models from several AI companies. In AI Setup (the key button, top right), the listener allows AI processing and then connects OpenRouter automatically or pastes their own OpenRouter API key. OpenRouter bills the listener directly; The Agora sells no credits and receives no payment. Because every listener uses their own provider account, the app has no shared key; the built-in sample shows the full experience. To try an import, connect any funded OpenRouter account, tap "Import a Podcast", paste https://open.spotify.com/episode/6cgOTIoE7u1oMRKxjnUWFR (19 minutes, our own podcast) and choose "Import, Analyze & Save".
+FREE AI CREDITS, NO SETUP: The Agora pays for each new listener's first AI usage. To try an import, tap "Import a Podcast", paste https://open.spotify.com/episode/6cgOTIoE7u1oMRKxjnUWFR (19 minutes, our own podcast), choose "Import, Analyze & Save" and allow AI processing. The app then gets a free, spending-capped OpenRouter key from The Agora's free-credits service (one per device, checked with Apple DeviceCheck) and analyzes the episode. No account is needed. When a listener's free credits are used up, the app says so and opens AI Setup to connect their own OpenRouter account (openrouter.ai) automatically or with a pasted API key; OpenRouter then bills the listener directly. The Agora sells no credits, has no in-app purchases and receives no payment.
 
-DATA: AI processing needs explicit permission and can be turned off in AI Setup. The provider key is stored in the iPhone Keychain. In this version, analysis runs on the iPhone and sends podcast audio, transcripts and answers directly to OpenRouter; nothing is sent to an Agora server. Spoken answers use Apple speech recognition.
+DATA: AI processing needs explicit permission and can be turned off in AI Setup. The provider key is stored in the iPhone Keychain. Analysis runs on the iPhone and sends podcast audio, transcripts and answers directly to OpenRouter. The only data sent to an Agora server is the free-credits request: a random install ID and an Apple DeviceCheck token, stored only as hashes. Spoken answers use Apple speech recognition.
 
 Support: https://the-agora-la-app.shareid.chatgpt.site/support
 Privacy: https://the-agora-la-app.shareid.chatgpt.site/privacy

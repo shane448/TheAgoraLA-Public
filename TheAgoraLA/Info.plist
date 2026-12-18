@@ -20,6 +20,8 @@
 	<false/>
 	<key>AgoraAPIBaseURL</key>
 	<string>$(AGORA_API_BASE_URL)</string>
+	<key>AgoraFreeCreditsURL</key>
+	<string>$(AGORA_FREE_CREDITS_URL)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

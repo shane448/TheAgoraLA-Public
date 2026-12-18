@@ -18,6 +18,10 @@ import Foundation
         precondition(AIProcessingConsent.isAllowed(in: reopened))
         precondition(AIProcessingConsent.nextStep(isConnected: true, allowsProcessing: AIProcessingConsent.isAllowed(in: reopened)) == .analyze)
         precondition(AIProcessingConsent.nextStep(isConnected: false, allowsProcessing: true) == .connectAccount)
+        // New listeners start on The Agora's free credits, but only after giving permission.
+        precondition(AIProcessingConsent.nextStep(isConnected: false, allowsProcessing: true, freeCreditsAvailable: true) == .startFreeCredits)
+        precondition(AIProcessingConsent.nextStep(isConnected: false, allowsProcessing: false, freeCreditsAvailable: true) == .askPermission)
+        precondition(AIProcessingConsent.nextStep(isConnected: true, allowsProcessing: true, freeCreditsAvailable: true) == .analyze)
 
         // Consent from the existing Settings toggle is reused, not requested again.
         defaults.set(true, forKey: "TheAgoraLA.AI.DataSharingConsent.v1")
@@ -26,9 +30,9 @@ import Foundation
         precondition(!AIProcessingConsent.isAllowed(in: reopened))
         precondition(AIProcessingConsent.nextStep(isConnected: true, allowsProcessing: AIProcessingConsent.isAllowed(in: reopened)) == .askPermission)
 
-        for requiredDisclosure in ["OpenRouter", "OpenAI", "Microsoft", "NVIDIA", "answers", "transcripts", "narration", "Agora's server", "temporary provider key", "AI Settings"] {
+        for requiredDisclosure in ["OpenRouter", "OpenAI", "Microsoft", "NVIDIA", "answers", "transcripts", "narration", "Agora's server", "temporary provider key", "AI Settings", "install ID", "spending cap"] {
             precondition(AIProcessingConsent.disclosure.contains(requiredDisclosure))
         }
-        print("PASS: no assumed consent; cancellation preserves privacy; approval persists and proceeds directly to analysis; disconnected users route to setup; existing consent is reused; revocation blocks analysis; disclosure identifies data and recipients.")
+        print("PASS: no assumed consent; cancellation preserves privacy; approval persists and proceeds directly to analysis; new listeners start free credits only after permission; disconnected users route to setup; existing consent is reused; revocation blocks analysis; disclosure identifies data and recipients.")
     }
 }

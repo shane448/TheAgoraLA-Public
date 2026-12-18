@@ -9,6 +9,7 @@ enum OpenRouterClientError: LocalizedError {
     case notConnected
     case authenticationExpired
     case insufficientCredits
+    case freeCreditsUsedUp
     case service(String)
     case invalidResponse
     case audioUnavailable
@@ -22,6 +23,8 @@ enum OpenRouterClientError: LocalizedError {
             return "Your AI sign-in has expired. Reconnect your account, then try again."
         case .insufficientCredits:
             return "Your provider account needs available credits before this request can run."
+        case .freeCreditsUsedUp:
+            return AgoraFreeCredits.usedUpMessage
         case .service(let message):
             return message
         case .invalidResponse:
@@ -37,7 +40,7 @@ enum OpenRouterClientError: LocalizedError {
         switch self {
         case .service, .invalidResponse:
             return true
-        case .notConnected, .authenticationExpired, .insufficientCredits, .audioUnavailable, .audioTooLarge:
+        case .notConnected, .authenticationExpired, .insufficientCredits, .freeCreditsUsedUp, .audioUnavailable, .audioTooLarge:
             return false
         }
     }
@@ -1023,6 +1026,13 @@ final class OpenRouterClient: @unchecked Sendable {
             }
 
             let message = serviceErrorMessage(from: data)
+            if AIAccountStore.usesFreeCredits(),
+               AgoraFreeCredits.isSpentResponse(statusCode: http.statusCode, data: data) {
+                await MainActor.run {
+                    NotificationCenter.default.post(name: .agoraFreeCreditsUsedUp, object: nil)
+                }
+                throw OpenRouterClientError.freeCreditsUsedUp
+            }
             if http.statusCode == 402 {
                 throw OpenRouterClientError.insufficientCredits
             }

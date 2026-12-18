@@ -90,6 +90,23 @@ struct ContentView: View {
             .onReceive(NotificationCenter.default.publisher(for: .aiConnectionInvalidated)) { _ in
                 aiAccount.invalidateConnection()
             }
+            .onReceive(NotificationCenter.default.publisher(for: .agoraFreeCreditsUsedUp).receive(on: RunLoop.main)) { _ in
+                aiAccount.markFreeCreditsUsedUp()
+            }
+            .alert("Free AI Credits Used Up", isPresented: Binding(
+                get: { aiAccount.freeCreditsNoticePending && !showEditor && !showAIAccount && !showPlaybackSettings },
+                set: { if !$0 { aiAccount.freeCreditsNoticePending = false } }
+            )) {
+                Button("Connect My AI") {
+                    aiAccount.freeCreditsNoticePending = false
+                    showAIAccount = true
+                }
+                Button("Not Now", role: .cancel) {
+                    aiAccount.freeCreditsNoticePending = false
+                }
+            } message: {
+                Text(freeCreditsUsedUpExplanation)
+            }
             .task {
                 await aiAccount.refreshConnectionStatus()
             }
@@ -103,6 +120,27 @@ struct ContentView: View {
 
     private var hasUsableAI: Bool {
         aiAccount.isConnected
+    }
+
+    private var freeCreditsUsedUpExplanation: String {
+        let covered = aiAccount.freeCreditsAllowanceUSD.map { "your first \(AgoraFreeCredits.formatted($0)) of" } ?? "your first"
+        return "The Agora covered \(covered) AI usage, and those free credits are now used up. Connect your own AI account to keep analyzing episodes and grading answers. It takes about a minute."
+    }
+
+    private var aiSetupTitle: String {
+        if aiAccount.canStartFreeCredits { return "Free AI Credits Included" }
+        if aiAccount.freeCreditsUsedUp { return "Free AI Credits Used Up" }
+        return "Connect Your AI"
+    }
+
+    private var aiSetupDetail: String {
+        if aiAccount.canStartFreeCredits {
+            return "The Agora covers your first AI usage, with no account or setup. Import a podcast to begin."
+        }
+        if aiAccount.freeCreditsUsedUp {
+            return "The Agora's free AI credits for you are used up. Connect your own AI account to keep going. It takes about a minute."
+        }
+        return "Connect a personal AI provider account. The Agora is free and never sells credits or receives payment for AI usage."
     }
 
     private var episodeEditorButton: some View {
@@ -173,19 +211,31 @@ struct ContentView: View {
         AgoraCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Image(systemName: "person.badge.key.fill")
+                    Image(systemName: aiAccount.canStartFreeCredits ? "gift.fill" : "person.badge.key.fill")
                         .foregroundColor(AgoraTheme.accent)
-                    Text("Connect Your AI")
+                    Text(aiSetupTitle)
                         .font(AgoraTheme.cardTitleFont)
                         .foregroundColor(AgoraTheme.ink)
                 }
-                Text("Connect a personal AI provider account. The Agora is free and never sells credits or receives payment for AI usage.")
+                Text(aiSetupDetail)
                     .font(AgoraTheme.bodyFont)
                     .foregroundColor(AgoraTheme.inkMuted)
-                Button("Connect Your AI") {
-                    showAIAccount = true
+                if aiAccount.canStartFreeCredits {
+                    Button("Import a Podcast") {
+                        showEditor = true
+                    }
+                    .buttonStyle(AgoraPillButtonStyle())
+                    Button("Use My Own AI Instead") {
+                        showAIAccount = true
+                    }
+                    .font(AgoraTheme.tagFont.weight(.semibold))
+                    .foregroundColor(AgoraTheme.accent)
+                } else {
+                    Button(aiAccount.freeCreditsUsedUp ? "Connect My AI" : "Connect Your AI") {
+                        showAIAccount = true
+                    }
+                    .buttonStyle(AgoraPillButtonStyle())
                 }
-                .buttonStyle(AgoraPillButtonStyle())
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

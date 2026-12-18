@@ -1,0 +1,28 @@
+name = "agora-pod-free-credits"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+[vars]
+# Dollars of AI usage The Agora covers for each new listener.
+FREE_ALLOWANCE_USD = "1.00"
+# New listeners accepted per UTC day, overall and from one network.
+MAX_NEW_LISTENERS_PER_DAY = "50"
+MAX_NEW_LISTENERS_PER_NETWORK_PER_DAY = "25"
+# Refuse free credits unless Apple DeviceCheck confirms a real, unused device.
+REQUIRE_DEVICE_CHECK = "true"
+# Accept DeviceCheck tokens from Xcode-installed debug builds (testing only).
+ALLOW_DEVELOPMENT_DEVICES = "false"
+APPLE_TEAM_ID = "46YPJ6ZY6P"
+
+# Secrets (set with `wrangler secret put`, never committed):
+#   OPENROUTER_MANAGEMENT_KEY  The Agora's OpenRouter management key
+#   DEVICECHECK_KEY_ID         Apple DeviceCheck key ID
+#   DEVICECHECK_PRIVATE_KEY    Contents of the AuthKey_<id>.p8 file
+#   IP_HASH_SALT               Random value used to hash network addresses
+
+[[d1_databases]]
+binding = "DB"
+database_name = "agora-pod-free-credits"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"

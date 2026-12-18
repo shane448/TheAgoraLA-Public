@@ -5,11 +5,12 @@ enum AIProcessingConsent {
 
     enum NextStep: Equatable {
         case askPermission
+        case startFreeCredits
         case connectAccount
         case analyze
     }
 
-    static let disclosure = "Podcast audio and transcripts, typed or spoken answers, and narration text are sent to OpenRouter and model providers OpenAI, Microsoft, or NVIDIA to create questions, grade answers, and generate speech. Cloud analysis also sends the selected episode and an encrypted temporary provider key to Agora's server. Your saved account key stays in this iPhone's Keychain. You can turn this off anytime in AI Settings."
+    static let disclosure = "Podcast audio and transcripts, typed or spoken answers, and narration text are sent to OpenRouter and model providers OpenAI, Microsoft, or NVIDIA to create questions, grade answers, and generate speech. Cloud analysis also sends the selected episode and an encrypted temporary provider key to Agora's server. Your saved account key stays in this iPhone's Keychain. You can turn this off anytime in AI Settings. Free AI credits from The Agora send a random install ID and Apple's anonymous device check to Agora's server, which issues a key with a spending cap."
 
     static func isAllowed(in defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: key)
@@ -19,9 +20,10 @@ enum AIProcessingConsent {
         defaults.set(allowed, forKey: key)
     }
 
-    static func nextStep(isConnected: Bool, allowsProcessing: Bool) -> NextStep {
+    static func nextStep(isConnected: Bool, allowsProcessing: Bool, freeCreditsAvailable: Bool = false) -> NextStep {
         guard allowsProcessing else { return .askPermission }
-        return isConnected ? .analyze : .connectAccount
+        if isConnected { return .analyze }
+        return freeCreditsAvailable ? .startFreeCredits : .connectAccount
     }
 }
 

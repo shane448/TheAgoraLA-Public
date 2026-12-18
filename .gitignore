@@ -74,3 +74,6 @@ Backend/node_modules/
 Backend/dist/
 Backend/.env
 Backend/coverage/
+
+# Cloudflare Wrangler local state
+.wrangler/

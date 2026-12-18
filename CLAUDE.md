@@ -38,7 +38,7 @@ not the shared release destination.
 
 `Import, Analyze & Save` is the single episode workflow. It resolves a supported podcast URL, obtains or creates the transcript, prepares the summary, selects high-quality transcript-grounded questions, generates expected answers from podcast evidence, schedules prompts after the relevant passages, and saves the complete episode.
 
-Listeners use their own OpenRouter account. Never add an Agora-owned AI key to the app or repository. Provider credentials must remain encrypted and short-lived in cloud jobs, and must never be logged.
+New listeners start on free AI credits paid by The Agora: the `FreeCredits/` Cloudflare Worker issues each device one OpenRouter key with a spending cap (`FREE_ALLOWANCE_USD`). When it is spent, the app says the free credits from The Agora are used up and sends the listener to AI Setup to connect their own OpenRouter account. Never add an Agora-owned AI key, including the OpenRouter management key, to the app or repository; it lives only in the Worker's secrets. Provider credentials must remain encrypted and short-lived in cloud jobs, and must never be logged.
 
 ## Verification
 
@@ -48,6 +48,13 @@ Run backend checks:
 cd Backend
 npm ci
 npm run check
+```
+
+Run free-credits service checks:
+
+```bash
+cd FreeCredits
+npm test
 ```
 
 Run website checks:

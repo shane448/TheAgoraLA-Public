@@ -81,19 +81,86 @@ final class AIAccountStore: NSObject, ObservableObject {
     @Published var powerLevel: AIPowerLevel {
         didSet { UserDefaults.standard.set(powerLevel.rawValue, forKey: Self.powerLevelKey) }
     }
+    /// True while the saved key is a free-credit key issued by The Agora.
+    @Published private(set) var isUsingFreeCredits: Bool
+    @Published private(set) var freeCreditsRemainingUSD: Double?
+    @Published private(set) var freeCreditsAllowanceUSD: Double?
+    @Published private(set) var freeCreditsUsedUp: Bool
+    /// Why free credits could not start, shown in AI Setup.
+    @Published private(set) var freeCreditsMessage: String?
+    /// Set when free credits run out, so the app can tell the listener once.
+    @Published var freeCreditsNoticePending = false
 
     nonisolated private static let powerLevelKey = "TheAgoraLA.AI.PowerLevel"
+    nonisolated private static let freeAllowanceKey = "TheAgoraLA.FreeCredits.AllowanceUSD"
+    nonisolated private static let freeUsedUpKey = "TheAgoraLA.FreeCredits.UsedUp"
     nonisolated private static let keychainService = "com.theagora.la.personal-ai"
     nonisolated private static let keychainAccount = "openrouter-oauth-key"
+    nonisolated private static let keySourceAccount = "openrouter-key-source"
+    nonisolated private static let freeCreditsSource = "agora-free-credits"
     private var webSession: ASWebAuthenticationSession?
 
     override init() {
         let saved = UserDefaults.standard.string(forKey: Self.powerLevelKey)
         powerLevel = AIPowerLevel(rawValue: saved ?? "") ?? .balanced
         allowsAIProcessing = Self.hasDataSharingConsent
-        isConnected = Self.readAPIKey() != nil
+        let hasKey = Self.readAPIKey() != nil
+        isConnected = hasKey
+        isUsingFreeCredits = hasKey && Self.usesFreeCredits()
+        let allowance = UserDefaults.standard.double(forKey: Self.freeAllowanceKey)
+        freeCreditsAllowanceUSD = allowance > 0 ? allowance : nil
+        freeCreditsUsedUp = UserDefaults.standard.bool(forKey: Self.freeUsedUpKey)
         super.init()
         Self.migrateKeychainAccessibility()
+    }
+
+    /// New listeners can start with The Agora's free credits, with no account or setup.
+    var canStartFreeCredits: Bool {
+        AgoraFreeCredits.isOffered && !isConnected && !freeCreditsUsedUp
+    }
+
+    func startFreeCredits() async throws {
+        guard allowsAIProcessing else { throw AIAccountError.dataSharingPermissionRequired }
+        do {
+            let grant = try await AgoraFreeCredits.claim()
+            guard Self.saveAPIKey(grant.key, isFreeCredits: true) else { throw AIAccountError.keychainFailure }
+            if grant.allowanceUSD > 0 {
+                freeCreditsAllowanceUSD = grant.allowanceUSD
+                UserDefaults.standard.set(grant.allowanceUSD, forKey: Self.freeAllowanceKey)
+            }
+            freeCreditsRemainingUSD = grant.remainingUSD
+            freeCreditsMessage = nil
+            isUsingFreeCredits = true
+            isConnected = true
+        } catch let error as AgoraFreeCredits.ClaimError {
+            freeCreditsMessage = error.localizedDescription
+            if error.permanentlyEndsFreeCredits { setFreeCreditsUsedUp(true) }
+            throw error
+        }
+    }
+
+    /// Called when OpenRouter refuses the free-credit key because its allowance is spent.
+    func markFreeCreditsUsedUp() {
+        guard isUsingFreeCredits else { return }
+        Self.deleteAPIKey()
+        isConnected = false
+        isUsingFreeCredits = false
+        freeCreditsRemainingUSD = 0
+        freeCreditsMessage = AgoraFreeCredits.usedUpMessage
+        setFreeCreditsUsedUp(true)
+        freeCreditsNoticePending = true
+    }
+
+    private func setFreeCreditsUsedUp(_ value: Bool) {
+        freeCreditsUsedUp = value
+        UserDefaults.standard.set(value, forKey: Self.freeUsedUpKey)
+    }
+
+    private func didConnectPersonalAccount() {
+        isConnected = true
+        isUsingFreeCredits = false
+        freeCreditsNoticePending = false
+        freeCreditsMessage = nil
     }
 
     func connect() async throws {
@@ -116,8 +183,8 @@ final class AIAccountStore: NSObject, ObservableObject {
         }
 
         let key = try await exchange(code: code, verifier: verifier)
-        guard Self.saveAPIKey(key) else { throw AIAccountError.keychainFailure }
-        isConnected = true
+        guard Self.saveAPIKey(key, isFreeCredits: false) else { throw AIAccountError.keychainFailure }
+        didConnectPersonalAccount()
     }
 
     func connect(usingAPIKey rawKey: String) async throws {
@@ -155,13 +222,14 @@ final class AIAccountStore: NSObject, ObservableObject {
         if details["is_management_key"] as? Bool == true {
             throw AIAccountError.managementAPIKey
         }
-        guard Self.saveAPIKey(key) else { throw AIAccountError.keychainFailure }
-        isConnected = true
+        guard Self.saveAPIKey(key, isFreeCredits: false) else { throw AIAccountError.keychainFailure }
+        didConnectPersonalAccount()
     }
 
     func disconnect() {
         Self.deleteAPIKey()
         isConnected = false
+        isUsingFreeCredits = false
         allowsAIProcessing = false
     }
 
@@ -176,10 +244,18 @@ final class AIAccountStore: NSObject, ObservableObject {
         request.timeoutInterval = 15
 
         do {
-            let (_, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { return }
             if (200...299).contains(http.statusCode) {
                 isConnected = true
+                guard isUsingFreeCredits else { return }
+                let details = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [String: Any]
+                if let remaining = (details?["limit_remaining"] as? NSNumber)?.doubleValue {
+                    freeCreditsRemainingUSD = remaining
+                    if remaining < 0.005 { markFreeCreditsUsedUp() }
+                }
+            } else if isUsingFreeCredits, AgoraFreeCredits.isSpentResponse(statusCode: http.statusCode, data: data) {
+                markFreeCreditsUsedUp()
             } else if http.statusCode == 401 {
                 invalidateConnection()
             }
@@ -191,10 +267,26 @@ final class AIAccountStore: NSObject, ObservableObject {
     func invalidateConnection() {
         Self.deleteAPIKey()
         isConnected = false
+        isUsingFreeCredits = false
     }
 
     nonisolated static func apiKey() -> String? {
         readAPIKey()
+    }
+
+    /// Whether the saved key is a free-credit key from The Agora rather than the listener's own.
+    nonisolated static func usesFreeCredits() -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keySourceAccount,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecReturnData as String: true,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return false }
+        return String(data: data, encoding: .utf8) == freeCreditsSource
     }
 
     nonisolated static var hasDataSharingConsent: Bool {
@@ -279,7 +371,7 @@ final class AIAccountStore: NSObject, ObservableObject {
         Data(SHA256.hash(data: Data(verifier.utf8))).base64URLEncodedString()
     }
 
-    private nonisolated static func saveAPIKey(_ key: String) -> Bool {
+    private nonisolated static func saveAPIKey(_ key: String, isFreeCredits: Bool) -> Bool {
         deleteAPIKey()
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -288,7 +380,20 @@ final class AIAccountStore: NSObject, ObservableObject {
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
             kSecValueData as String: Data(key.utf8),
         ]
-        return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
+        guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else { return false }
+        guard isFreeCredits else { return true }
+        let source: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keySourceAccount,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            kSecValueData as String: Data(freeCreditsSource.utf8),
+        ]
+        guard SecItemAdd(source as CFDictionary, nil) == errSecSuccess else {
+            deleteAPIKey()
+            return false
+        }
+        return true
     }
 
     private nonisolated static func readAPIKey() -> String? {
@@ -306,12 +411,14 @@ final class AIAccountStore: NSObject, ObservableObject {
     }
 
     private nonisolated static func deleteAPIKey() {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount,
-        ]
-        SecItemDelete(query as CFDictionary)
+        for account in [keychainAccount, keySourceAccount] {
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: keychainService,
+                kSecAttrAccount as String: account,
+            ]
+            SecItemDelete(query as CFDictionary)
+        }
     }
 
     private nonisolated static func serviceMessage(from data: Data) -> String? {

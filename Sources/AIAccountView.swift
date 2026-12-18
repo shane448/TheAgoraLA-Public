@@ -29,6 +29,8 @@ struct AIAccountView: View {
     @State private var showError = false
     @State private var showAIProcessingConsent = false
     @State private var consentForAPIKey = false
+    @State private var consentForFreeCredits = false
+    @State private var isStartingFreeCredits = false
     @State private var cloudDataMessage = ""
     @State private var confirmCloudDeletion = false
     @FocusState private var isAPIKeyFocused: Bool
@@ -39,6 +41,9 @@ struct AIAccountView: View {
                 AgoraBackgroundView()
                 ScrollView {
                     VStack(spacing: 18) {
+                        if showsFreeCreditsCard {
+                            freeCreditsCard
+                        }
                         progressCard
                         privacyCard
 
@@ -64,7 +69,7 @@ struct AIAccountView: View {
             }
             .onAppear {
                 guard !hasInitializedStage else { return }
-                stage = providerAccount.isConnected ? .complete : .connect
+                stage = providerAccount.isConnected && !providerAccount.isUsingFreeCredits ? .complete : .connect
                 hasInitializedStage = true
             }
             .alert("Could Not Connect", isPresented: $showError) {
@@ -83,7 +88,8 @@ struct AIAccountView: View {
                 providerAccount.allowsAIProcessing = true
                 Task { @MainActor in
                     await Task.yield()
-                    if consentForAPIKey { await connectAPIKey() }
+                    if consentForFreeCredits { await startFreeCredits() }
+                    else if consentForAPIKey { await connectAPIKey() }
                     else { await connectProvider() }
                 }
             }
@@ -100,6 +106,75 @@ struct AIAccountView: View {
             }
         }
         .navigationViewStyle(.stack)
+    }
+
+    private var showsFreeCreditsCard: Bool {
+        providerAccount.isUsingFreeCredits || providerAccount.canStartFreeCredits || providerAccount.freeCreditsUsedUp
+    }
+
+    private var freeCreditsCard: some View {
+        AgoraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                if providerAccount.isUsingFreeCredits {
+                    Label("Free AI Credits from The Agora", systemImage: "gift.fill")
+                        .font(AgoraTheme.cardTitleFont)
+                        .foregroundColor(AgoraTheme.ink)
+                    Text(freeCreditsBalanceText)
+                        .font(AgoraTheme.bodyFont)
+                        .foregroundColor(AgoraTheme.inkMuted)
+                    Text("When they run out, you'll connect your own AI account here. You can also connect it now below.")
+                        .font(AgoraTheme.tagFont)
+                        .foregroundColor(AgoraTheme.inkMuted)
+                } else if providerAccount.canStartFreeCredits {
+                    Label("Start Free, No Setup", systemImage: "gift.fill")
+                        .font(AgoraTheme.cardTitleFont)
+                        .foregroundColor(AgoraTheme.ink)
+                    Text("The Agora covers your first AI usage, so you can try everything before creating any account.")
+                        .font(AgoraTheme.bodyFont)
+                        .foregroundColor(AgoraTheme.inkMuted)
+                    if let message = providerAccount.freeCreditsMessage {
+                        Text(message)
+                            .font(AgoraTheme.tagFont)
+                            .foregroundColor(AgoraTheme.inkMuted)
+                    }
+                    if isStartingFreeCredits {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Starting your free credits...")
+                                .font(AgoraTheme.bodyFont)
+                                .foregroundColor(AgoraTheme.inkMuted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    } else {
+                        Button("Start with Free Credits") {
+                            Task { await startFreeCredits() }
+                        }
+                        .buttonStyle(AgoraPillButtonStyle())
+                    }
+                } else {
+                    Label("Free AI Credits Used Up", systemImage: "exclamationmark.circle.fill")
+                        .font(AgoraTheme.cardTitleFont)
+                        .foregroundColor(AgoraTheme.ink)
+                    Text(providerAccount.freeCreditsMessage ?? AgoraFreeCredits.usedUpMessage)
+                        .font(AgoraTheme.bodyFont)
+                        .foregroundColor(AgoraTheme.inkMuted)
+                    Text("Connecting takes about a minute: sign in to OpenRouter (or create a free account), add credits, and approve The Agora. You pay OpenRouter directly, and The Agora receives nothing.")
+                        .font(AgoraTheme.tagFont)
+                        .foregroundColor(AgoraTheme.inkMuted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var freeCreditsBalanceText: String {
+        guard let remaining = providerAccount.freeCreditsRemainingUSD else {
+            return "The Agora is covering your AI usage for now."
+        }
+        if let allowance = providerAccount.freeCreditsAllowanceUSD {
+            return "The Agora is covering your AI usage: \(AgoraFreeCredits.formatted(remaining)) of \(AgoraFreeCredits.formatted(allowance)) left."
+        }
+        return "The Agora is covering your AI usage: \(AgoraFreeCredits.formatted(remaining)) left."
     }
 
     private var progressCard: some View {
@@ -470,6 +545,7 @@ struct AIAccountView: View {
     private func connectProvider() async {
         guard providerAccount.allowsAIProcessing else {
             consentForAPIKey = false
+            consentForFreeCredits = false
             showAIProcessingConsent = true
             return
         }
@@ -495,9 +571,30 @@ struct AIAccountView: View {
     }
 
     @MainActor
+    private func startFreeCredits() async {
+        guard providerAccount.allowsAIProcessing else {
+            consentForFreeCredits = true
+            consentForAPIKey = false
+            showAIProcessingConsent = true
+            return
+        }
+        consentForFreeCredits = false
+        guard !isStartingFreeCredits else { return }
+        isStartingFreeCredits = true
+        defer { isStartingFreeCredits = false }
+        do {
+            try await providerAccount.startFreeCredits()
+            dismiss()
+        } catch {
+            // AI Setup shows why free credits could not start; connecting another account stays available.
+        }
+    }
+
+    @MainActor
     private func connectAPIKey() async {
         guard providerAccount.allowsAIProcessing else {
             consentForAPIKey = true
+            consentForFreeCredits = false
             isAPIKeyFocused = false
             showAIProcessingConsent = true
             return

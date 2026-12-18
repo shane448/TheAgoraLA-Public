@@ -293,6 +293,8 @@ final class AIService: AnswerEvaluating {
                 return "No AI key was available for this grading request, so this is an offline estimate."
             case .insufficientCredits:
                 return "Your AI account is connected, but the provider reported that it needs credits. This is an offline estimate."
+            case .freeCreditsUsedUp:
+                return "Your free AI credits from The Agora are used up, so this is an offline estimate. Connect your own AI in AI Setup for full AI grading."
             case .authenticationExpired:
                 return "Your saved AI sign-in has expired. This is an offline estimate until you reconnect."
             case .service, .invalidResponse, .audioUnavailable, .audioTooLarge:
@@ -418,7 +420,7 @@ final class AIService: AnswerEvaluating {
             }
             if let providerError = error as? OpenRouterClientError {
                 switch providerError {
-                case .notConnected, .insufficientCredits, .authenticationExpired:
+                case .notConnected, .insufficientCredits, .freeCreditsUsedUp, .authenticationExpired:
                     throw providerError
                 case .service, .invalidResponse, .audioUnavailable, .audioTooLarge:
                     break

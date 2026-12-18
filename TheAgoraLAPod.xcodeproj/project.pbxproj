@@ -34,6 +34,7 @@
 		B202C0017A1E4A8B9C0D1E02 /* AIAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B202C0017A1E4A8B9C0D1E12 /* AIAccountView.swift */; };
 		B202C0017A1E4A8B9C0D1E03 /* OpenRouterClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B202C0017A1E4A8B9C0D1E13 /* OpenRouterClient.swift */; };
 		C30100000000000000000001 /* AppLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30100000000000000000011 /* AppLinks.swift */; };
+		C30100000000000000000002 /* AgoraFreeCredits.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30100000000000000000012 /* AgoraFreeCredits.swift */; };
 		D40100000000000000000001 /* PodcastBacklogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40100000000000000000011 /* PodcastBacklogView.swift */; };
 		D40100000000000000000099 /* PodcastSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40100000000000000000098 /* PodcastSearchView.swift */; };
 		F07C4CB318F74C69AC4B7489 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F429C6E820141EDA4E468C5 /* PlayerView.swift */; };
@@ -73,6 +74,7 @@
 		B202C0017A1E4A8B9C0D1E13 /* OpenRouterClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenRouterClient.swift; sourceTree = "<group>"; };
 		BBF31C3CA5C24E4997ECBC63 /* AudioPlayerManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlayerManager.swift; sourceTree = "<group>"; };
 		C30100000000000000000011 /* AppLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLinks.swift; sourceTree = "<group>"; };
+		C30100000000000000000012 /* AgoraFreeCredits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgoraFreeCredits.swift; sourceTree = "<group>"; };
 		D7A73052939B46278D556316 /* AgoraTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgoraTheme.swift; sourceTree = "<group>"; };
 		D9E03FC50B034441855325F7 /* EpisodeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeStore.swift; sourceTree = "<group>"; };
 		D40100000000000000000011 /* PodcastBacklogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastBacklogView.swift; sourceTree = "<group>"; };
@@ -131,6 +133,7 @@
 				B202C0017A1E4A8B9C0D1E12 /* AIAccountView.swift */,
 				66088B3AA6FE4E9D89481445 /* AIService.swift */,
 				C30100000000000000000011 /* AppLinks.swift */,
+				C30100000000000000000012 /* AgoraFreeCredits.swift */,
 				388DCC0A208C439DB2BAA022 /* AgoraComponents.swift */,
 				D7A73052939B46278D556316 /* AgoraTheme.swift */,
 				BBF31C3CA5C24E4997ECBC63 /* AudioPlayerManager.swift */,
@@ -246,6 +249,7 @@
 				B202C0017A1E4A8B9C0D1E02 /* AIAccountView.swift in Sources */,
 				A203DAD3BD27422E91B5F212 /* AIService.swift in Sources */,
 				C30100000000000000000001 /* AppLinks.swift in Sources */,
+				C30100000000000000000002 /* AgoraFreeCredits.swift in Sources */,
 				5E02C622FEC140AA8FDF3478 /* AgoraComponents.swift in Sources */,
 				131DBE4BBAAD433D97BA87D5 /* AgoraTheme.swift in Sources */,
 				4E0B39AA7370450EB15A59A9 /* AudioPlayerManager.swift in Sources */,
@@ -341,6 +345,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				AGORA_API_BASE_URL = "";
+				AGORA_FREE_CREDITS_URL = "";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 6;
@@ -363,6 +368,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				AGORA_API_BASE_URL = "";
+				AGORA_FREE_CREDITS_URL = "";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 6;

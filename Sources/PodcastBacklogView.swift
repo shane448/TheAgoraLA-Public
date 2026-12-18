@@ -882,6 +882,7 @@ struct PodcastBacklogView: View {
     @State private var linkDrafts = [PodcastLinkDraft()]
     @State private var showPodcastSearch = false
     @State private var showAIAccount = false
+    @State private var isStartingFreeCredits = false
     @State private var showAIProcessingConsent = false
     @State private var pendingAnalysisAction: AnalysisAction?
     @State private var resumeAnalysisAfterSearch = false
@@ -993,9 +994,25 @@ struct PodcastBacklogView: View {
 
     private func continueRequestedAnalysis() {
         guard let action = pendingAnalysisAction else { return }
-        switch AIProcessingConsent.nextStep(isConnected: aiAccount.isConnected, allowsProcessing: aiAccount.allowsAIProcessing) {
+        switch AIProcessingConsent.nextStep(
+            isConnected: aiAccount.isConnected,
+            allowsProcessing: aiAccount.allowsAIProcessing,
+            freeCreditsAvailable: aiAccount.canStartFreeCredits
+        ) {
         case .askPermission:
             showAIProcessingConsent = true
+        case .startFreeCredits:
+            guard !isStartingFreeCredits else { return }
+            isStartingFreeCredits = true
+            Task { @MainActor in
+                defer { isStartingFreeCredits = false }
+                do {
+                    try await aiAccount.startFreeCredits()
+                    continueRequestedAnalysis()
+                } catch {
+                    showAIAccount = true
+                }
+            }
         case .connectAccount:
             showAIAccount = true
         case .analyze:
@@ -1261,8 +1278,8 @@ struct PodcastBacklogView: View {
                     if backlog.isRefreshing { ProgressView() }
                 }
 
-                if !aiAccount.isConnected {
-                    Button("Connect Your AI") { showAIAccount = true }
+                if !aiAccount.isConnected && !aiAccount.canStartFreeCredits {
+                    Button(aiAccount.freeCreditsUsedUp ? "Connect My AI" : "Connect Your AI") { showAIAccount = true }
                         .buttonStyle(AgoraOutlineButtonStyle())
                 }
 
