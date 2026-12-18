@@ -33,10 +33,12 @@ struct AIAccountView: View {
     @State private var isStartingFreeCredits = false
     @State private var cloudDataMessage = ""
     @State private var confirmCloudDeletion = false
+    @State private var confirmDisconnect = false
     @FocusState private var isAPIKeyFocused: Bool
+    @ScaledMetric(relativeTo: .caption) private var stepCircleSize: CGFloat = 34
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
                 AgoraBackgroundView()
                 ScrollView {
@@ -58,7 +60,10 @@ struct AIAccountView: View {
 
                     }
                     .padding(16)
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
             .navigationTitle("AI Setup")
             .navigationBarTitleDisplayMode(.inline)
@@ -93,19 +98,28 @@ struct AIAccountView: View {
                     else { await connectProvider() }
                 }
             }
-            .confirmationDialog("Delete cloud data and cancel unfinished cloud jobs? Saved episodes on this phone will stay.", isPresented: $confirmCloudDeletion, titleVisibility: .visible) {
-                Button("Delete Cloud Data", role: .destructive) {
-                    Task {
-                        do {
-                            try await CloudAnalysisClient().deleteCloudData()
-                            cloudDataMessage = "Cloud data deleted. Saved episodes on this phone are unchanged."
-                        } catch { cloudDataMessage = error.localizedDescription }
-                    }
-                }
-                Button("Keep My Data", role: .cancel) {}
+            .onValueChange(of: showError) { isShowing in
+                if isShowing { AgoraHaptics.error() }
             }
         }
-        .navigationViewStyle(.stack)
+        .tint(AgoraTheme.accentText)
+    }
+
+    /// One confirmation for both Disconnect buttons; each attaches it so the
+    /// iPad popover points at the button that was tapped.
+    private func disconnectConfirmation<Content: View>(_ content: Content) -> some View {
+        content.confirmationDialog("Disconnect your AI account?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
+            Button("Disconnect", role: .destructive) {
+                providerAccount.disconnect()
+                AgoraHaptics.warning()
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    stage = .connect
+                }
+            }
+            Button("Keep Connected", role: .cancel) {}
+        } message: {
+            Text("The Agora removes its key from this device. Your OpenRouter account and its credits are not affected, and you can reconnect anytime.")
+        }
     }
 
     private var showsFreeCreditsCard: Bool {
@@ -118,31 +132,31 @@ struct AIAccountView: View {
                 if providerAccount.isUsingFreeCredits {
                     Label("Free AI Credits from The Agora", systemImage: "gift.fill")
                         .font(AgoraTheme.cardTitleFont)
-                        .foregroundColor(AgoraTheme.ink)
+                        .foregroundStyle(AgoraTheme.ink)
                     Text(freeCreditsBalanceText)
                         .font(AgoraTheme.bodyFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                     Text("When they run out, you'll connect your own AI account here. You can also connect it now below.")
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                 } else if providerAccount.canStartFreeCredits {
                     Label("Start Free, No Setup", systemImage: "gift.fill")
                         .font(AgoraTheme.cardTitleFont)
-                        .foregroundColor(AgoraTheme.ink)
+                        .foregroundStyle(AgoraTheme.ink)
                     Text("The Agora covers your first AI usage, so you can try everything before creating any account.")
                         .font(AgoraTheme.bodyFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                     if let message = providerAccount.freeCreditsMessage {
                         Text(message)
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .font(AgoraTheme.footnoteFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
                     }
                     if isStartingFreeCredits {
                         HStack(spacing: 12) {
                             ProgressView()
                             Text("Starting your free credits...")
                                 .font(AgoraTheme.bodyFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                                .foregroundStyle(AgoraTheme.inkMuted)
                         }
                         .frame(maxWidth: .infinity, alignment: .center)
                     } else {
@@ -154,13 +168,13 @@ struct AIAccountView: View {
                 } else {
                     Label("Free AI Credits Used Up", systemImage: "exclamationmark.circle.fill")
                         .font(AgoraTheme.cardTitleFont)
-                        .foregroundColor(AgoraTheme.ink)
+                        .foregroundStyle(AgoraTheme.ink)
                     Text(providerAccount.freeCreditsMessage ?? AgoraFreeCredits.usedUpMessage)
                         .font(AgoraTheme.bodyFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                     Text("Connecting takes about a minute: sign in to OpenRouter (or create a free account), add credits, and approve The Agora. You pay OpenRouter directly, and The Agora receives nothing.")
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,11 +197,11 @@ struct AIAccountView: View {
                 HStack {
                     Text("Step \(stage.rawValue) of 3")
                         .font(AgoraTheme.tagFont.weight(.bold))
-                        .foregroundColor(AgoraTheme.accent)
+                        .foregroundStyle(AgoraTheme.accentText)
                     Spacer()
                     Text(stage.shortTitle)
                         .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                 }
 
                 HStack(spacing: 8) {
@@ -196,31 +210,31 @@ struct AIAccountView: View {
                             ZStack {
                                 Circle()
                                     .fill(progressColor(for: item))
-                                    .frame(width: 34, height: 34)
+                                    .frame(width: stepCircleSize, height: stepCircleSize)
                                 if item.rawValue < stage.rawValue || stage == .complete {
                                     Image(systemName: "checkmark")
-                                        .font(.system(size: 13, weight: .bold))
-                                        .foregroundColor(.white)
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.white)
                                 } else {
                                     Text("\(item.rawValue)")
                                         .font(AgoraTheme.tagFont.weight(.bold))
-                                        .foregroundColor(item == stage ? .white : AgoraTheme.inkMuted)
+                                        .foregroundStyle(item == stage ? .white : AgoraTheme.inkMuted)
                                 }
                             }
                             Text(item.shortTitle)
                                 .font(AgoraTheme.tagFont)
-                                .foregroundColor(item.rawValue <= stage.rawValue ? AgoraTheme.ink : AgoraTheme.inkMuted)
+                                .foregroundStyle(item.rawValue <= stage.rawValue ? AgoraTheme.ink : AgoraTheme.inkMuted)
                         }
 
                         if item != .complete {
                             Rectangle()
-                                .fill(item.rawValue < stage.rawValue ? AgoraTheme.accent : AgoraTheme.cardStroke)
+                                .fill(item.rawValue < stage.rawValue ? AgoraTheme.accentText : AgoraTheme.ink.opacity(0.12))
                                 .frame(height: 2)
                                 .padding(.bottom, 25)
                         }
                     }
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("AI setup, step \(stage.rawValue) of 3: \(stage.shortTitle)")
             }
         }
@@ -231,11 +245,11 @@ struct AIAccountView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Connect Your AI Account")
                     .font(AgoraTheme.cardValueFont)
-                    .foregroundColor(AgoraTheme.ink)
+                    .foregroundStyle(AgoraTheme.ink)
 
                 Text("Choose the path that matches what you see. Automatic connection is recommended, and an existing API key can be connected here without starting over.")
                     .font(AgoraTheme.bodyFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .foregroundStyle(AgoraTheme.inkMuted)
 
                 SetupInstructionRow(
                     number: 1,
@@ -258,7 +272,7 @@ struct AIAccountView: View {
                         ProgressView()
                         Text("Waiting for OpenRouter approval...")
                             .font(AgoraTheme.bodyFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .foregroundStyle(AgoraTheme.inkMuted)
                     }
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 10)
@@ -272,13 +286,13 @@ struct AIAccountView: View {
 
                 HStack(spacing: 12) {
                     Rectangle()
-                        .fill(AgoraTheme.cardStroke)
+                        .fill(AgoraTheme.ink.opacity(0.12))
                         .frame(height: 1)
                     Text("OR")
                         .font(AgoraTheme.tagFont.weight(.bold))
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                     Rectangle()
-                        .fill(AgoraTheme.cardStroke)
+                        .fill(AgoraTheme.ink.opacity(0.12))
                         .frame(height: 1)
                 }
 
@@ -291,8 +305,10 @@ struct AIAccountView: View {
                     }
                 }
                 .font(AgoraTheme.bodyFont.weight(.semibold))
-                .foregroundColor(AgoraTheme.accent)
+                .foregroundStyle(AgoraTheme.accentText)
                 .frame(maxWidth: .infinity)
+                .agoraMinimumTapTarget()
+                .accessibilityValue(showsAPIKeyEntry ? "Expanded" : "Collapsed")
 
                 if showsAPIKeyEntry {
                     apiKeyEntry
@@ -300,8 +316,8 @@ struct AIAccountView: View {
                 }
 
                 Text("The Agora is free. If the provider charges for usage, you pay the provider directly and The Agora receives nothing.")
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -311,42 +327,45 @@ struct AIAccountView: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Finish with the key you created", systemImage: "key.fill")
                 .font(AgoraTheme.bodyFont.weight(.semibold))
-                .foregroundColor(AgoraTheme.ink)
+                .foregroundStyle(AgoraTheme.ink)
 
-            Text("Paste the complete regular OpenRouter key. The Agora verifies it before storing it securely in this iPhone's Keychain.")
-                .font(AgoraTheme.tagFont)
-                .foregroundColor(AgoraTheme.inkMuted)
+            Text("Paste the complete regular OpenRouter key. The Agora verifies it before storing it securely in this device's Keychain.")
+                .font(AgoraTheme.footnoteFont)
+                .foregroundStyle(AgoraTheme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
 
             SecureField("sk-or-v1-...", text: $apiKey)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .textContentType(.password)
+                .submitLabel(.go)
                 .focused($isAPIKeyFocused)
-                .padding(12)
-                .background(Color.white.opacity(0.72))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(AgoraTheme.cardStroke, lineWidth: 1)
-                )
-                .cornerRadius(12)
+                .onSubmit {
+                    guard !trimmedAPIKey.isEmpty else { return }
+                    Task { await connectAPIKey() }
+                }
+                .agoraFieldStyle()
                 .accessibilityLabel("OpenRouter API key")
 
-            Button {
-                if let pasted = UIPasteboard.general.string {
+            // PasteButton reads the clipboard only when tapped, so iOS never shows
+            // the "Allow Paste" prompt.
+            PasteButton(payloadType: String.self) { strings in
+                let pasted = strings.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                Task { @MainActor in
+                    guard !pasted.isEmpty else { return }
                     apiKey = pasted
                 }
-            } label: {
-                Label("Paste Key from Clipboard", systemImage: "doc.on.clipboard")
             }
-            .font(AgoraTheme.tagFont.weight(.semibold))
-            .foregroundColor(AgoraTheme.accent)
+            .buttonBorderShape(.capsule)
+            .labelStyle(.titleAndIcon)
+            .tint(AgoraTheme.accentText)
 
             if isVerifyingAPIKey {
                 HStack(spacing: 10) {
                     ProgressView()
                     Text("Verifying securely...")
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                 }
                 .frame(maxWidth: .infinity)
             } else {
@@ -354,40 +373,56 @@ struct AIAccountView: View {
                     Task { await connectAPIKey() }
                 }
                 .buttonStyle(AgoraPillButtonStyle())
-                .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(trimmedAPIKey.isEmpty)
             }
 
-            HStack {
-                Text("Need to create another key?")
-                    .foregroundColor(AgoraTheme.inkMuted)
-                Link("Open API Keys", destination: AppLinks.providerKeys)
-                    .foregroundColor(AgoraTheme.accent)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    Text("Need to create another key?")
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                    Link("Open API Keys", destination: AppLinks.providerKeys)
+                        .foregroundStyle(AgoraTheme.accentText)
+                        .agoraMinimumTapTarget()
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Need to create another key?")
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                    Link("Open API Keys", destination: AppLinks.providerKeys)
+                        .foregroundStyle(AgoraTheme.accentText)
+                        .agoraMinimumTapTarget()
+                }
             }
-            .font(AgoraTheme.tagFont)
+            .font(AgoraTheme.footnoteFont)
         }
         .padding(14)
-        .background(AgoraTheme.accent.opacity(0.06))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(AgoraTheme.accent.opacity(0.28), lineWidth: 1)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(AgoraTheme.accent.opacity(0.06))
         )
-        .cornerRadius(14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(AgoraTheme.accent.opacity(0.28), lineWidth: 1)
+        )
+    }
+
+    private var trimmedAPIKey: String {
+        apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var qualityCard: some View {
         AgoraCard {
             VStack(alignment: .leading, spacing: 14) {
                 Label("Account Connected", systemImage: "checkmark.shield.fill")
-                    .font(AgoraTheme.tagFont.weight(.bold))
-                    .foregroundColor(AgoraTheme.accent)
+                    .font(AgoraTheme.footnoteFont.weight(.bold))
+                    .foregroundStyle(AgoraTheme.accentText)
 
                 Text("Choose Analysis Quality")
                     .font(AgoraTheme.cardValueFont)
-                    .foregroundColor(AgoraTheme.ink)
+                    .foregroundStyle(AgoraTheme.ink)
 
                 Text("Balanced is recommended for most listeners. You can change this later from AI Setup.")
                     .font(AgoraTheme.bodyFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .foregroundStyle(AgoraTheme.inkMuted)
 
                 ForEach(AIPowerLevel.allCases) { level in
                     qualityOption(level)
@@ -400,14 +435,14 @@ struct AIAccountView: View {
                 }
                 .buttonStyle(AgoraPillButtonStyle())
 
-                Button("Disconnect and Start Over", role: .destructive) {
-                    providerAccount.disconnect()
-                    withAnimation(.easeInOut(duration: 0.25)) {
-                        stage = .connect
+                disconnectConfirmation(
+                    Button("Disconnect and Start Over", role: .destructive) {
+                        confirmDisconnect = true
                     }
-                }
-                .font(AgoraTheme.tagFont.weight(.semibold))
-                .frame(maxWidth: .infinity)
+                    .font(AgoraTheme.footnoteFont.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .agoraMinimumTapTarget()
+                )
             }
         }
     }
@@ -417,15 +452,16 @@ struct AIAccountView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 48, weight: .semibold))
-                        .foregroundColor(AgoraTheme.accent)
+                        .font(.largeTitle.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.accentText)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Your AI Is Ready")
                             .font(AgoraTheme.cardValueFont)
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
                         Text("Setup is complete")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .font(AgoraTheme.footnoteFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
                     }
                 }
 
@@ -434,8 +470,8 @@ struct AIAccountView: View {
                 SetupCheckRow(text: "Provider billing stays separate from The Agora")
 
                 Text("Before analyzing a long episode, make sure your provider account has available credits. You can return here anytime.")
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
 
                 Button("Return to The Agora") {
                     dismiss()
@@ -448,20 +484,22 @@ struct AIAccountView: View {
                             stage = .quality
                         }
                     }
+                    .agoraMinimumTapTarget()
                     Spacer()
                     Link("Provider Credits", destination: AppLinks.providerCredits)
+                        .agoraMinimumTapTarget()
                 }
-                .font(AgoraTheme.tagFont.weight(.semibold))
-                .tint(AgoraTheme.accent)
+                .font(AgoraTheme.footnoteFont.weight(.semibold))
+                .tint(AgoraTheme.accentText)
 
-                Button("Disconnect AI Account", role: .destructive) {
-                    providerAccount.disconnect()
-                    withAnimation(.easeInOut(duration: 0.25)) {
-                        stage = .connect
+                disconnectConfirmation(
+                    Button("Disconnect AI Account", role: .destructive) {
+                        confirmDisconnect = true
                     }
-                }
-                .font(AgoraTheme.tagFont.weight(.semibold))
-                .frame(maxWidth: .infinity)
+                    .font(AgoraTheme.footnoteFont.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .agoraMinimumTapTarget()
+                )
             }
         }
     }
@@ -471,27 +509,47 @@ struct AIAccountView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Secure and Listener-Controlled", systemImage: "lock.shield.fill")
                     .font(AgoraTheme.cardTitleFont)
-                    .foregroundColor(AgoraTheme.ink)
+                    .foregroundStyle(AgoraTheme.ink)
                 Toggle("Allow AI processing", isOn: $providerAccount.allowsAIProcessing)
-                    .tint(AgoraTheme.accent)
+                    .font(AgoraTheme.bodyFont.weight(.semibold))
+                    .foregroundStyle(AgoraTheme.ink)
+                    .tint(AgoraTheme.accentText)
                 Text(AIProcessingConsent.disclosure)
                     .font(AgoraTheme.bodyFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .foregroundStyle(AgoraTheme.inkMuted)
 
                 HStack(spacing: 16) {
                     Link("Privacy", destination: AppLinks.privacy)
+                        .agoraMinimumTapTarget()
                     Link("Terms", destination: AppLinks.terms)
+                        .agoraMinimumTapTarget()
                     Link("Support", destination: AppLinks.support)
+                        .agoraMinimumTapTarget()
                 }
-                .font(AgoraTheme.tagFont.weight(.semibold))
-                .tint(AgoraTheme.accent)
+                .font(AgoraTheme.footnoteFont.weight(.semibold))
+                .tint(AgoraTheme.accentText)
                 if CloudAnalysisClient.isConfigured {
                     Button("Delete My Cloud Data", role: .destructive) {
                         confirmCloudDeletion = true
                     }
-                    .font(AgoraTheme.tagFont)
+                    .font(AgoraTheme.footnoteFont)
+                    .agoraMinimumTapTarget()
+                    .confirmationDialog("Delete cloud data and cancel unfinished cloud jobs?", isPresented: $confirmCloudDeletion, titleVisibility: .visible) {
+                        Button("Delete Cloud Data", role: .destructive) {
+                            Task {
+                                do {
+                                    try await CloudAnalysisClient().deleteCloudData()
+                                    cloudDataMessage = "Cloud data deleted. Saved episodes on this device are unchanged."
+                                    AgoraHaptics.success()
+                                } catch { cloudDataMessage = error.localizedDescription }
+                            }
+                        }
+                        Button("Keep My Data", role: .cancel) {}
+                    } message: {
+                        Text("Saved episodes on this device will stay.")
+                    }
                     if !cloudDataMessage.isEmpty {
-                        Text(cloudDataMessage).font(AgoraTheme.tagFont).foregroundColor(AgoraTheme.inkMuted)
+                        Text(cloudDataMessage).font(AgoraTheme.footnoteFont).foregroundStyle(AgoraTheme.inkMuted)
                     }
                 }
             }
@@ -499,42 +557,46 @@ struct AIAccountView: View {
     }
 
     private func progressColor(for item: AISetupStage) -> Color {
-        item.rawValue <= stage.rawValue ? AgoraTheme.accent : Color.white.opacity(0.75)
+        item.rawValue <= stage.rawValue ? AgoraTheme.accentText : Color.white.opacity(0.75)
     }
 
     private func qualityOption(_ level: AIPowerLevel) -> some View {
         Button {
+            guard providerAccount.powerLevel != level else { return }
             providerAccount.powerLevel = level
+            AgoraHaptics.selection()
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: providerAccount.powerLevel == level ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundColor(AgoraTheme.accent)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(AgoraTheme.accentText)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         Text(level.title)
                             .font(AgoraTheme.bodyFont.weight(.semibold))
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
                         if level == .balanced {
                             Text("RECOMMENDED")
                                 .font(AgoraTheme.tagFont.weight(.bold))
-                                .foregroundColor(AgoraTheme.accent)
+                                .foregroundStyle(AgoraTheme.accentText)
                         }
                     }
                     Text(level.detail)
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                 }
                 Spacer()
             }
             .padding(12)
-            .background(providerAccount.powerLevel == level ? AgoraTheme.accent.opacity(0.1) : Color.white.opacity(0.65))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(providerAccount.powerLevel == level ? AgoraTheme.accent : AgoraTheme.cardStroke, lineWidth: 1)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(providerAccount.powerLevel == level ? AgoraTheme.accent.opacity(0.1) : Color.white.opacity(0.65))
             )
-            .cornerRadius(14)
-            .contentShape(Rectangle())
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(providerAccount.powerLevel == level ? AgoraTheme.accentText : AgoraTheme.ink.opacity(0.12), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(level.title), \(level.detail)\(level == .balanced ? ", recommended" : "")")
@@ -554,6 +616,7 @@ struct AIAccountView: View {
         defer { isConnectingProvider = false }
         do {
             try await providerAccount.connect()
+            AgoraHaptics.success()
             withAnimation(.easeInOut(duration: 0.25)) {
                 stage = .quality
             }
@@ -584,6 +647,7 @@ struct AIAccountView: View {
         defer { isStartingFreeCredits = false }
         do {
             try await providerAccount.startFreeCredits()
+            AgoraHaptics.success()
             dismiss()
         } catch {
             // AI Setup shows why free credits could not start; connecting another account stays available.
@@ -604,8 +668,9 @@ struct AIAccountView: View {
         isVerifyingAPIKey = true
         defer { isVerifyingAPIKey = false }
         do {
-            try await providerAccount.connect(usingAPIKey: apiKey)
+            try await providerAccount.connect(usingAPIKey: trimmedAPIKey)
             apiKey = ""
+            AgoraHaptics.success()
             withAnimation(.easeInOut(duration: 0.25)) {
                 stage = .quality
             }
@@ -625,25 +690,27 @@ private struct SetupInstructionRow: View {
     let number: Int
     let title: String
     let detail: String
+    @ScaledMetric(relativeTo: .caption) private var badgeSize: CGFloat = 28
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(AgoraTheme.tagFont.weight(.bold))
-                .foregroundColor(.white)
-                .frame(width: 28, height: 28)
-                .background(AgoraTheme.accent)
-                .clipShape(Circle())
+                .foregroundStyle(.white)
+                .frame(width: badgeSize, height: badgeSize)
+                .background(Circle().fill(AgoraTheme.accentText))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(AgoraTheme.bodyFont.weight(.semibold))
-                    .foregroundColor(AgoraTheme.ink)
+                    .foregroundStyle(AgoraTheme.ink)
                 Text(detail)
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("Step \(number): \(title). \(detail)")
     }
 }
 
@@ -653,7 +720,7 @@ private struct SetupCheckRow: View {
     var body: some View {
         Label(text, systemImage: "checkmark.circle.fill")
             .font(AgoraTheme.bodyFont)
-            .foregroundColor(AgoraTheme.ink)
+            .foregroundStyle(AgoraTheme.ink)
             .labelStyle(.titleAndIcon)
     }
 }

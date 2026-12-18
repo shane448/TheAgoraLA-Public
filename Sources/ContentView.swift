@@ -9,42 +9,51 @@ struct ContentView: View {
     @State private var showAIAccount = false
     @State private var showPlaybackSettings = false
     @State private var isOpeningSample = false
+    @ScaledMetric(relativeTo: .title3) private var headerButtonSize: CGFloat = 44
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
                 AgoraBackgroundView()
 
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 18) {
-                        header
-                        episodeEditorButton
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 18) {
+                            header
 
-                        if !hasUsableAI {
-                            aiSetupCard
-                        }
+                            if hasConfiguredEpisode {
+                                episodeEditorButton
 
-                        if hasConfiguredEpisode {
-                            if !episodeStore.episode.audioURL.isFileURL {
+                                if !hasUsableAI {
+                                    aiSetupCard
+                                }
+
                                 PlayerView(viewModel: viewModel)
+                            } else {
+                                // First run: one card with one clear next step.
+                                onboardingCard
                             }
 
                             donationCard
-                        } else {
-                            emptyEpisodeCard
-                            donationCard
+                            pointsCard
+                            legalLinks
                         }
-
-                        pointsCard
-                        legalLinks
+                        .padding(.top, 20)
+                        .padding(.bottom, 32)
+                        .frame(maxWidth: 720)
+                        .frame(maxWidth: .infinity)
                     }
-                    .padding(.top, 20)
-                    .padding(.bottom, 32)
-                    .frame(maxWidth: 720)
-                    .frame(maxWidth: .infinity)
+                    .onValueChange(of: viewModel.showPrompt) { isShowing in
+                        // A check-in pauses the podcast; bring its card on screen
+                        // so the question is never hidden below the fold.
+                        guard isShowing else { return }
+                        withAnimation(.easeInOut(duration: 0.35)) {
+                            proxy.scrollTo("activePrompt", anchor: .top)
+                        }
+                    }
                 }
             }
-            .navigationBarHidden(true)
+            .toolbar(.hidden, for: .navigationBar)
             .episodeSaveErrorAlert(episodeStore, isSuppressed: showEditor)
             .sheet(isPresented: $showEditor) {
                 // The editor supplies its own title, Done button and dismissal rules
@@ -86,14 +95,19 @@ struct ContentView: View {
             .onReceive(episodeStore.$episode) { updated in
                 viewModel.updateEpisode(updated)
             }
-            .onReceive(NotificationCenter.default.publisher(for: .aiConnectionInvalidated)) { _ in
+            // Both notifications can be posted from networking code off the main
+            // thread; account state must only change on the main thread.
+            .onReceive(NotificationCenter.default.publisher(for: .aiConnectionInvalidated).receive(on: DispatchQueue.main)) { _ in
                 aiAccount.invalidateConnection()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .agoraFreeCreditsUsedUp).receive(on: RunLoop.main)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .agoraFreeCreditsUsedUp).receive(on: DispatchQueue.main)) { _ in
                 aiAccount.markFreeCreditsUsedUp()
             }
             .alert("Free AI Credits Used Up", isPresented: Binding(
-                get: { aiAccount.freeCreditsNoticePending && !showEditor && !showAIAccount && !showPlaybackSettings },
+                get: {
+                    aiAccount.freeCreditsNoticePending && !aiAccount.isConnected
+                        && !showEditor && !showAIAccount && !showPlaybackSettings
+                },
                 set: { if !$0 { aiAccount.freeCreditsNoticePending = false } }
             )) {
                 Button("Connect My AI") {
@@ -110,7 +124,7 @@ struct ContentView: View {
                 await aiAccount.refreshConnectionStatus()
             }
         }
-        .navigationViewStyle(.stack)
+        .tint(AgoraTheme.accentText)
     }
 
     private var hasConfiguredEpisode: Bool {
@@ -142,39 +156,132 @@ struct ContentView: View {
         return "Connect a personal AI provider account. The Agora is free and never sells credits or receives payment for AI usage."
     }
 
+    private enum OnboardingState {
+        case ready, freeCredits, usedUp, needsOwnAI
+    }
+
+    private var onboardingState: OnboardingState {
+        if hasUsableAI { return .ready }
+        if aiAccount.canStartFreeCredits { return .freeCredits }
+        if aiAccount.freeCreditsUsedUp { return .usedUp }
+        return .needsOwnAI
+    }
+
+    private var onboardingDetail: String {
+        let what = "Import any podcast and Agora pauses after key moments to ask you about what you just heard."
+        switch onboardingState {
+        case .ready:
+            return "\(what) Or start with the ready-made sample episode."
+        case .freeCredits:
+            return "\(what) The Agora covers your first AI usage, so there's no account or setup. Or start with the sample episode."
+        case .usedUp:
+            return "Your free AI credits from The Agora are used up. Connect your own AI account to import more podcasts. It takes about a minute. The sample episode needs no AI."
+        case .needsOwnAI:
+            return "\(what) Importing uses your own AI account, which takes about a minute to connect. The sample episode needs no AI account."
+        }
+    }
+
+    private var onboardingCard: some View {
+        AgoraCard {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Listen, then talk it through")
+                    .font(AgoraTheme.cardValueFont)
+                    .foregroundStyle(AgoraTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(onboardingDetail)
+                    .font(AgoraTheme.bodyFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if onboardingState == .usedUp {
+                    Button {
+                        showAIAccount = true
+                    } label: {
+                        Label("Connect My AI", systemImage: "person.badge.key.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(AgoraPillButtonStyle())
+                } else {
+                    Button {
+                        showEditor = true
+                    } label: {
+                        Label("Import a Podcast", systemImage: "plus.circle.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(AgoraPillButtonStyle())
+                    .accessibilityHint("Opens podcast import")
+                }
+
+                Button {
+                    openSampleEpisode()
+                } label: {
+                    HStack(spacing: 8) {
+                        if isOpeningSample {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "play.circle.fill")
+                        }
+                        Text("Try the Sample Episode")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(AgoraOutlineButtonStyle())
+                .disabled(isOpeningSample)
+                .accessibilityHint("Opens a sample episode from Inside The Agora LA with questions already prepared")
+
+                switch onboardingState {
+                case .freeCredits:
+                    Button("Use My Own AI Instead") { showAIAccount = true }
+                        .font(AgoraTheme.footnoteFont.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.accentText)
+                        .frame(maxWidth: .infinity)
+                        .agoraMinimumTapTarget()
+                case .needsOwnAI:
+                    Button("Connect Your AI") { showAIAccount = true }
+                        .font(AgoraTheme.footnoteFont.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.accentText)
+                        .frame(maxWidth: .infinity)
+                        .agoraMinimumTapTarget()
+                case .ready, .usedUp:
+                    EmptyView()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 16)
+    }
+
     private var episodeEditorButton: some View {
         Button {
             showEditor = true
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: hasConfiguredEpisode ? "slider.horizontal.3" : "plus.circle.fill")
-                    .font(.system(size: 21, weight: .semibold))
+                Image(systemName: "slider.horizontal.3")
+                    .font(.title3.weight(.semibold))
 
-                Text(hasConfiguredEpisode ? "Edit Episode & Prompts" : "Import a Podcast")
+                Text("Edit Episode & Prompts")
                     .font(AgoraTheme.buttonFont)
 
                 Spacer()
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.footnote.weight(.bold))
+                    .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
         }
         .buttonStyle(AgoraPillButtonStyle())
         .padding(.horizontal, 16)
-        .accessibilityHint(
-            hasConfiguredEpisode
-                ? "Opens episode details and prompt editing"
-                : "Opens podcast import"
-        )
+        .accessibilityHint("Opens episode details, prompt editing and podcast import")
     }
 
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             Text("AGORA\nINTERACTIVE PODCAST")
                 .font(AgoraTheme.titleFont)
-                .foregroundColor(AgoraTheme.ink)
+                .foregroundStyle(AgoraTheme.ink)
                 .lineLimit(2)
                 .minimumScaleFactor(0.58)
                 .lineSpacing(-4)
@@ -185,9 +292,9 @@ struct ContentView: View {
                 showPlaybackSettings = true
             } label: {
                 Image(systemName: "gearshape.fill")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(AgoraTheme.accent)
-                    .frame(width: 42, height: 42)
+                    .font(.headline)
+                    .foregroundStyle(AgoraTheme.accentText)
+                    .frame(width: headerButtonSize, height: headerButtonSize)
                     .background(Circle().fill(AgoraTheme.cardSurface))
             }
             .accessibilityLabel("Playback settings")
@@ -195,13 +302,14 @@ struct ContentView: View {
             Button {
                 showAIAccount = true
             } label: {
-                Image(systemName: hasUsableAI ? "brain.head.profile.fill" : "person.badge.key.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundColor(AgoraTheme.accent)
-                    .frame(width: 42, height: 42)
+                // "brain.head.profile" (iOS 14+); the filled variant needs iOS 17.
+                Image(systemName: hasUsableAI ? "brain.head.profile" : "person.badge.key.fill")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(AgoraTheme.accentText)
+                    .frame(width: headerButtonSize, height: headerButtonSize)
                     .background(Circle().fill(AgoraTheme.cardSurface))
             }
-            .accessibilityLabel(hasUsableAI ? "AI access ready" : "Set up AI access")
+            .accessibilityLabel(hasUsableAI ? "AI setup, ready" : "Set up AI")
         }
         .padding(.horizontal, 20)
     }
@@ -211,14 +319,15 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Image(systemName: aiAccount.canStartFreeCredits ? "gift.fill" : "person.badge.key.fill")
-                        .foregroundColor(AgoraTheme.accent)
+                        .foregroundStyle(AgoraTheme.accentText)
+                        .accessibilityHidden(true)
                     Text(aiSetupTitle)
                         .font(AgoraTheme.cardTitleFont)
-                        .foregroundColor(AgoraTheme.ink)
+                        .foregroundStyle(AgoraTheme.ink)
                 }
                 Text(aiSetupDetail)
                     .font(AgoraTheme.bodyFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .foregroundStyle(AgoraTheme.inkMuted)
                 if aiAccount.canStartFreeCredits {
                     Button("Import a Podcast") {
                         showEditor = true
@@ -227,42 +336,15 @@ struct ContentView: View {
                     Button("Use My Own AI Instead") {
                         showAIAccount = true
                     }
-                    .font(AgoraTheme.tagFont.weight(.semibold))
-                    .foregroundColor(AgoraTheme.accent)
+                    .font(AgoraTheme.footnoteFont.weight(.semibold))
+                    .foregroundStyle(AgoraTheme.accentText)
+                    .agoraMinimumTapTarget()
                 } else {
                     Button(aiAccount.freeCreditsUsedUp ? "Connect My AI" : "Connect Your AI") {
                         showAIAccount = true
                     }
                     .buttonStyle(AgoraPillButtonStyle())
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 16)
-    }
-
-    private var emptyEpisodeCard: some View {
-        AgoraCard {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Choose a podcast to begin")
-                    .font(AgoraTheme.cardValueFont)
-                    .foregroundColor(AgoraTheme.ink)
-                Text("Import a podcast with your own AI account, or try a ready-made sample episode from Inside The Agora LA. The sample needs no AI account.")
-                    .font(AgoraTheme.bodyFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    openSampleEpisode()
-                } label: {
-                    HStack {
-                        Image(systemName: "play.circle.fill")
-                        Text("Try the Sample Episode")
-                        Spacer()
-                    }
-                }
-                .buttonStyle(AgoraPillButtonStyle())
-                .disabled(isOpeningSample)
-                .accessibilityHint("Opens a sample episode with questions already prepared")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -278,8 +360,9 @@ struct ContentView: View {
             guard !episodeStore.selectEpisode(id: MockEpisodeProvider.sampleEpisodeID) else { return }
             do {
                 try await episodeStore.saveEpisode(MockEpisodeProvider.sampleEpisode, makeActive: true)
+                AgoraHaptics.success()
             } catch {
-                episodeStore.saveError = "The sample episode could not be saved on this iPhone. Please try again."
+                episodeStore.saveError = "The sample episode could not be saved on this device. Please try again."
             }
         }
     }
@@ -291,32 +374,33 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Agora Points")
                             .font(AgoraTheme.cardTitleFont)
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
 
                         Text("\(pointsStore.currentLevel.title) · \(pointsStore.totalPoints) points")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .font(AgoraTheme.footnoteFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
 
                         Text("View your training arc")
                             .font(AgoraTheme.bodyFont)
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
                     }
 
                     Spacer()
 
                     Image(systemName: pointsStore.currentLevel.icon)
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundColor(AgoraTheme.accent)
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.accentText)
 
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(AgoraTheme.inkMuted)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Agora Points. \(pointsStore.currentLevel.title), \(pointsStore.totalPoints) points. View progress.")
+        .accessibilityLabel("Agora Points. \(pointsStore.currentLevel.title), \(pointsStore.totalPoints) points.")
+        .accessibilityHint("Shows your training arc")
         .padding(.horizontal, 16)
     }
 
@@ -325,18 +409,19 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Image(systemName: "heart.fill")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundColor(AgoraTheme.accent)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.accentText)
+                        .accessibilityHidden(true)
                     Text("Keep the Public Square Open")
                         .font(AgoraTheme.cardTitleFont)
-                        .foregroundColor(AgoraTheme.ink)
+                        .foregroundStyle(AgoraTheme.ink)
                     Spacer()
-                    AgoraTag(text: "501(c)(3)")
+                    AgoraTag(text: "501(c)(3)", uppercased: false)
                 }
 
                 Text("Donations support free public forums, educational resources, distinguished speakers, wider media access, and The Agora's long-term public-learning mission.")
                     .font(AgoraTheme.bodyFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .foregroundStyle(AgoraTheme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Link(destination: AppLinks.paypalDonation) {
@@ -349,8 +434,8 @@ struct ContentView: View {
                 .buttonStyle(AgoraPillButtonStyle())
 
                 Text("Opens The Agora LA's secure PayPal donation page. Donations never unlock app features.")
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -360,11 +445,14 @@ struct ContentView: View {
     private var legalLinks: some View {
         HStack(spacing: 18) {
             Link("Privacy", destination: AppLinks.privacy)
+                .agoraMinimumTapTarget()
             Link("Terms", destination: AppLinks.terms)
+                .agoraMinimumTapTarget()
             Link("Support", destination: AppLinks.support)
+                .agoraMinimumTapTarget()
         }
-        .font(AgoraTheme.tagFont.weight(.semibold))
-        .foregroundColor(AgoraTheme.inkMuted)
+        .font(AgoraTheme.footnoteFont.weight(.semibold))
+        .foregroundStyle(AgoraTheme.inkMuted)
         .padding(.top, 4)
         .accessibilityElement(children: .contain)
     }

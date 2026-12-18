@@ -33,6 +33,11 @@ struct PodcastSearchView: View {
     @State private var hasSearched = false
     @State private var errorMessage = ""
     @State private var searchTask: Task<Void, Never>?
+    /// Bumped by every search so a slower, superseded search never clears the
+    /// spinner or overwrites the results of the newest one.
+    @State private var searchGeneration = 0
+    @State private var lastSearchedTerm = ""
+    @FocusState private var isSearchFocused: Bool
 
     private let service = PodcastImportService()
 
@@ -50,32 +55,59 @@ struct PodcastSearchView: View {
                 }
             }
         }
+        .tint(AgoraTheme.accentText)
         .onDisappear { searchTask?.cancel() }
+        .task {
+            // Open ready to type. A short wait lets the sheet finish presenting,
+            // which focus needs on iOS 16.
+            guard shows.isEmpty else { return }
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            isSearchFocused = true
+        }
+        .task(id: searchText) {
+            // Search as the listener types, once they pause for a moment.
+            let term = trimmedSearchText
+            guard term.count >= 2 else {
+                if term.isEmpty { resetSearch() }
+                return
+            }
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled, term != lastSearchedTerm else { return }
+            runSearch()
+        }
+    }
+
+    private var trimmedSearchText: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     @ViewBuilder
     private var content: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 14) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 AgoraCard {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Search")
                             .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .foregroundStyle(AgoraTheme.inkMuted)
+                            .accessibilityHidden(true)
                         TextField("Show name", text: $searchText)
                             .textInputAutocapitalization(.words)
                             .autocorrectionDisabled()
                             .submitLabel(.search)
-                            .onSubmit { runSearch() }
+                            .focused($isSearchFocused)
+                            .onSubmit { runSearch(force: true) }
                             .agoraFieldStyle()
+                            .accessibilityLabel("Search podcasts by show name")
 
                         Text("Find any show with a public feed, whichever app you normally listen in.")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .font(AgoraTheme.footnoteFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
 
-                        Button("Search") { runSearch() }
+                        Button("Search") { runSearch(force: true) }
                             .buttonStyle(AgoraPillButtonStyle())
-                            .disabled(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .disabled(trimmedSearchText.isEmpty)
                     }
                 }
 
@@ -83,23 +115,24 @@ struct PodcastSearchView: View {
                     HStack(spacing: 10) {
                         ProgressView()
                         Text("Searching the catalog...")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .font(AgoraTheme.footnoteFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
                     }
                     .padding(.horizontal, 4)
+                    .accessibilityElement(children: .combine)
                 }
 
                 if !errorMessage.isEmpty {
-                    Text(errorMessage)
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.accent)
+                    Label(errorMessage, systemImage: "wifi.exclamationmark")
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.accentText)
                         .padding(.horizontal, 4)
                 }
 
                 if !isSearching, hasSearched, shows.isEmpty, errorMessage.isEmpty {
                     Text("No shows matched that search. Try the show's exact name, or paste a link instead.")
                         .font(AgoraTheme.bodyFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                         .padding(.horizontal, 4)
                 }
 
@@ -110,56 +143,85 @@ struct PodcastSearchView: View {
                             dismiss()
                         }
                     } label: {
-                        AgoraCard {
+                        AgoraCard(style: .row) {
                             HStack(spacing: 12) {
                                 PodcastArtwork(url: show.artworkURL, size: 56)
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(show.title)
                                         .font(AgoraTheme.cardTitleFont)
-                                        .foregroundColor(AgoraTheme.ink)
+                                        .foregroundStyle(AgoraTheme.ink)
                                         .multilineTextAlignment(.leading)
                                     if let author = show.author {
                                         Text(author)
-                                            .font(AgoraTheme.tagFont)
-                                            .foregroundColor(AgoraTheme.inkMuted)
+                                            .font(AgoraTheme.footnoteFont)
+                                            .foregroundStyle(AgoraTheme.inkMuted)
                                             .multilineTextAlignment(.leading)
                                     }
                                 }
                                 Spacer(minLength: 8)
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundColor(AgoraTheme.inkMuted)
+                                    .font(.footnote.weight(.bold))
+                                    .foregroundStyle(AgoraTheme.inkMuted)
+                                    .accessibilityHidden(true)
                             }
                         }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("Shows this podcast's episodes")
                 }
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 16)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
     }
 
-    private func runSearch() {
-        let term = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return }
+    private func resetSearch() {
         searchTask?.cancel()
+        searchGeneration += 1
+        isSearching = false
+        errorMessage = ""
+        hasSearched = false
+        lastSearchedTerm = ""
+        shows = []
+    }
+
+    /// Runs a catalog search for the current text. Typing triggers it after a short
+    /// pause; Return and the Search button (force) run it right away.
+    private func runSearch(force: Bool = false) {
+        let term = trimmedSearchText
+        guard !term.isEmpty else { return }
+        if force { isSearchFocused = false }
+        guard force || term != lastSearchedTerm else { return }
+        searchTask?.cancel()
+        searchGeneration += 1
+        let generation = searchGeneration
+        lastSearchedTerm = term
         errorMessage = ""
         isSearching = true
-        searchTask = Task {
-            defer { isSearching = false }
+        searchTask = Task { @MainActor in
+            defer {
+                if generation == searchGeneration { isSearching = false }
+            }
             do {
                 let results = try await service.searchShows(term: term)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, generation == searchGeneration else { return }
                 shows = results
                 hasSearched = true
             } catch is CancellationError {
                 return
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, generation == searchGeneration else { return }
                 shows = []
                 hasSearched = true
-                errorMessage = "The catalog could not be reached. Check your connection, or paste a link instead."
+                lastSearchedTerm = ""
+                errorMessage = (error as? URLError)?.code == .notConnectedToInternet
+                    ? "You're offline. Connect to the internet to search, or paste a link instead."
+                    : "The catalog could not be reached. Check your connection, or paste a link instead."
             }
         }
     }
@@ -182,13 +244,14 @@ private struct PodcastEpisodePickerView: View {
         ZStack {
             AgoraTheme.background.ignoresSafeArea()
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 14) {
+                // Lazy: a daily show's feed can list thousands of episodes.
+                LazyVStack(alignment: .leading, spacing: 12) {
                     if isLoading {
                         HStack(spacing: 10) {
                             ProgressView()
                             Text("Loading episodes...")
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                                .font(AgoraTheme.footnoteFont)
+                                .foregroundStyle(AgoraTheme.inkMuted)
                         }
                         .padding(.horizontal, 4)
                     }
@@ -196,41 +259,39 @@ private struct PodcastEpisodePickerView: View {
                     if !errorMessage.isEmpty {
                         Text(errorMessage)
                             .font(AgoraTheme.bodyFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .foregroundStyle(AgoraTheme.inkMuted)
                             .padding(.horizontal, 4)
                     }
 
                     ForEach(episodes) { episode in
+                        let isPicked = pickedIDs.contains(episode.id)
                         Button {
                             tap(episode)
                         } label: {
-                            AgoraCard {
+                            AgoraCard(style: .row) {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack(alignment: .top, spacing: 8) {
                                         if mode == .multiple {
-                                            Image(systemName: pickedIDs.contains(episode.id)
-                                                ? "checkmark.circle.fill"
-                                                : "circle")
-                                                .font(.system(size: 17))
-                                                .foregroundColor(pickedIDs.contains(episode.id)
-                                                    ? AgoraTheme.accent
-                                                    : AgoraTheme.inkMuted)
+                                            Image(systemName: isPicked ? "checkmark.circle.fill" : "circle")
+                                                .font(.body)
+                                                .foregroundStyle(isPicked ? AgoraTheme.accentText : AgoraTheme.inkMuted)
+                                                .accessibilityHidden(true)
                                         }
                                         Text(episode.title)
                                             .font(AgoraTheme.cardTitleFont)
-                                            .foregroundColor(AgoraTheme.ink)
+                                            .foregroundStyle(AgoraTheme.ink)
                                             .multilineTextAlignment(.leading)
                                         Spacer(minLength: 0)
                                     }
                                     if let detail = episodeDetail(episode) {
                                         Text(detail)
-                                            .font(AgoraTheme.tagFont)
-                                            .foregroundColor(AgoraTheme.inkMuted)
+                                            .font(AgoraTheme.footnoteFont)
+                                            .foregroundStyle(AgoraTheme.inkMuted)
                                     }
                                     if let summary = episode.summary {
                                         Text(summary)
                                             .font(AgoraTheme.bodyFont)
-                                            .foregroundColor(AgoraTheme.inkMuted)
+                                            .foregroundStyle(AgoraTheme.inkMuted)
                                             .lineLimit(3)
                                             .multilineTextAlignment(.leading)
                                     }
@@ -239,14 +300,22 @@ private struct PodcastEpisodePickerView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(isPicked ? .isSelected : [])
+                        .accessibilityHint(mode == .multiple ? "Adds or removes this episode from your selection" : "Imports this episode")
                     }
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 16)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom) {
                 if mode == .multiple, !pickedIDs.isEmpty {
-                    Button("Add \(pickedIDs.count) to Backlog") { commitSelection() }
+                    Button("Add \(pickedIDs.count) to Backlog") {
+                        AgoraHaptics.success()
+                        commitSelection()
+                    }
                         .buttonStyle(AgoraPillButtonStyle())
                         .padding(.horizontal, 18)
                         .padding(.vertical, 12)
@@ -286,6 +355,7 @@ private struct PodcastEpisodePickerView: View {
             } else {
                 pickedIDs.insert(episode.id)
             }
+            AgoraHaptics.selection()
         }
     }
 

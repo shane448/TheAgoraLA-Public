@@ -37,10 +37,19 @@ import UIKit
 import AppKit
 #endif
 
+enum AgoraCardStyle {
+    /// A standalone card that floats above the background.
+    case raised
+    /// A row in a long list: a lighter shadow keeps scrolling smooth and the list calm.
+    case row
+}
+
 struct AgoraCard<Content: View>: View {
+    let style: AgoraCardStyle
     let content: Content
 
-    init(@ViewBuilder content: () -> Content) {
+    init(style: AgoraCardStyle = .raised, @ViewBuilder content: () -> Content) {
+        self.style = style
         self.content = content()
     }
 
@@ -48,14 +57,19 @@ struct AgoraCard<Content: View>: View {
         content
             .padding(16)
             .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: style == .row ? 18 : 22, style: .continuous)
                     .fill(AgoraTheme.cardGradient)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .stroke(AgoraTheme.cardStroke, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: style == .row ? 18 : 22, style: .continuous)
+                            .strokeBorder(AgoraTheme.cardStroke, lineWidth: 1)
+                    )
+                    .shadow(
+                        color: style == .row ? AgoraTheme.shadow.opacity(0.5) : AgoraTheme.shadow,
+                        radius: style == .row ? 6 : 18,
+                        x: 0,
+                        y: style == .row ? 3 : 10
                     )
             )
-            .shadow(color: AgoraTheme.shadow, radius: 18, x: 0, y: 10)
     }
 }
 
@@ -165,9 +179,11 @@ extension View {
 
 struct AgoraTag: View {
     let text: String
+    /// Off for text whose letter case carries meaning, such as "501(c)(3)".
+    var uppercased = true
 
     var body: some View {
-        Text(text.uppercased())
+        Text(uppercased ? text.uppercased() : text)
             .font(AgoraTheme.tagFont)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -196,7 +212,7 @@ struct AgoraExpandableText: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text)
                 .font(font)
-                .foregroundColor(color)
+                .foregroundStyle(color)
                 .lineLimit(isExpanded ? nil : collapsedLineLimit)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
