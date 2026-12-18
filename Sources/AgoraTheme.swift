@@ -26,8 +26,9 @@ enum AgoraTheme {
         endPoint: .bottomTrailing
     )
 
+    /// White text on this gradient meets WCAG AA contrast (4.5:1) from end to end.
     static let accentGradient = LinearGradient(
-        gradient: Gradient(colors: [bronze, terracotta]),
+        gradient: Gradient(colors: [bronzeDeep, terracotta]),
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
@@ -48,29 +49,43 @@ enum AgoraTheme {
     static let inkMuted = obsidianMuted
     static let inkOnAccent = Color.white
     static let accent = bronze
+    /// Bronze dark enough for text and small icons on parchment and cards (about 5:1).
+    static let accentText = bronzeText
+    static let destructive = terracotta
     static let handsFreeAccent = lapis
     static let progressTrack = obsidian.opacity(0.20)
     static let shadow = Color.black.opacity(0.15)
 
-    static let titleFont = Font.custom("IowanOldStyle-Bold", size: 30)
-    static let subtitleFont = Font.custom("IowanOldStyle-Italic", size: 16)
-    static let cardTitleFont = Font.custom("AvenirNext-DemiBold", size: 16)
-    static let cardValueFont = Font.custom("AvenirNext-DemiBold", size: 22)
-    static let bodyFont = Font.custom("AvenirNext-Regular", size: 16)
-    static let buttonFont = Font.custom("AvenirNext-DemiBold", size: 14)
-    static let tagFont = Font.custom("AvenirNext-Medium", size: 11)
+    // Each font scales with Dynamic Type along the curve of the matching system style,
+    // so large titles grow gently and small print stays readable.
+    static let titleFont = Font.custom("IowanOldStyle-Bold", size: 30, relativeTo: .largeTitle)
+    static let subtitleFont = Font.custom("IowanOldStyle-Italic", size: 16, relativeTo: .subheadline)
+    static let cardTitleFont = Font.custom("AvenirNext-DemiBold", size: 16, relativeTo: .headline)
+    static let cardValueFont = Font.custom("AvenirNext-DemiBold", size: 22, relativeTo: .title2)
+    static let bodyFont = Font.custom("AvenirNext-Regular", size: 16, relativeTo: .body)
+    static let buttonFont = Font.custom("AvenirNext-DemiBold", size: 14, relativeTo: .subheadline)
+    /// Helper text, disclosures and instructions: smaller than body, still comfortable to read.
+    static let footnoteFont = Font.custom("AvenirNext-Regular", size: 13, relativeTo: .footnote)
+    /// Short uppercase labels and badges only; use footnoteFont for sentences.
+    static let tagFont = Font.custom("AvenirNext-Medium", size: 11, relativeTo: .caption2)
 
     struct PrimaryButtonStyle: ButtonStyle {
+        @Environment(\.isEnabled) private var isEnabled
+
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .font(AgoraTheme.buttonFont)
-                .foregroundColor(AgoraTheme.inkOnAccent)
+                .foregroundStyle(AgoraTheme.inkOnAccent)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 10)
+                .frame(minHeight: 44)
                 .background(
                     Capsule().fill(AgoraTheme.accentGradient)
                 )
-                .opacity(configuration.isPressed ? 0.85 : 1.0)
+                .contentShape(Capsule())
+                .saturation(isEnabled ? 1 : 0)
+                .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1.0) : 0.45)
+                .animation(.easeOut(duration: 0.15), value: isEnabled)
         }
     }
 
@@ -80,6 +95,8 @@ enum AgoraTheme {
     private static let obsidian = Color(red: 0.15, green: 0.16, blue: 0.18)
     private static let obsidianMuted = Color(red: 0.33, green: 0.34, blue: 0.36)
     private static let bronze = Color(red: 0.77, green: 0.55, blue: 0.24)
+    private static let bronzeDeep = Color(red: 0.62, green: 0.40, blue: 0.14)
+    private static let bronzeText = Color(red: 0.55, green: 0.36, blue: 0.12)
     private static let terracotta = Color(red: 0.74, green: 0.33, blue: 0.23)
     // Built like the bronze/terracotta pair: saturation held steady and the hue
     // swept, rather than one hue darkened, so the blue catches light the way the

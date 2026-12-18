@@ -1,6 +1,21 @@
 import SwiftUI
 
 extension View {
+    /// Offers to retry a failed library save. Apply it on every screen that edits
+    /// episodes (including sheets), because an alert can't present from a view
+    /// that is already presenting a sheet.
+    func episodeSaveErrorAlert(_ episodeStore: EpisodeStore, isSuppressed: Bool = false) -> some View {
+        alert("Changes Need Saving", isPresented: Binding(
+            get: { episodeStore.saveError != nil && !isSuppressed },
+            set: { if !$0 { episodeStore.saveError = nil } }
+        )) {
+            Button("Retry Save") { episodeStore.retrySaving() }
+            Button("Keep Editing", role: .cancel) { }
+        } message: {
+            Text(episodeStore.saveError ?? "Please retry saving your changes.")
+        }
+    }
+
     func aiProcessingConsent(
         isPresented: Binding<Bool>,
         allowTitle: String = "Allow AI & Analyze",
@@ -45,37 +60,106 @@ struct AgoraCard<Content: View>: View {
 }
 
 struct AgoraPillButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AgoraTheme.buttonFont)
-            .foregroundColor(AgoraTheme.inkOnAccent)
+            .foregroundStyle(AgoraTheme.inkOnAccent)
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
+            .frame(minHeight: 44)
             .background(
                 Capsule()
                     .fill(AgoraTheme.accentGradient)
-                    .shadow(color: AgoraTheme.shadow, radius: 8, x: 0, y: 4)
+                    .shadow(color: AgoraTheme.shadow, radius: isEnabled ? 8 : 0, x: 0, y: 4)
             )
-            .opacity(configuration.isPressed ? 0.85 : 1.0)
+            .contentShape(Capsule())
+            .saturation(isEnabled ? 1 : 0)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1.0) : 0.45)
             .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.15), value: isEnabled)
     }
 }
 
 struct AgoraOutlineButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    var role: ButtonRole?
+
     func makeBody(configuration: Configuration) -> some View {
+        let tint = role == .destructive ? AgoraTheme.destructive : AgoraTheme.ink
         configuration.label
             .font(AgoraTheme.buttonFont)
-            .foregroundColor(AgoraTheme.ink)
+            .foregroundStyle(tint)
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
+            .frame(minHeight: 44)
             .background(
                 Capsule()
-                    .stroke(AgoraTheme.cardStroke, lineWidth: 1)
-                    .background(
-                        Capsule().fill(AgoraTheme.cardSurface)
+                    .fill(AgoraTheme.cardSurface)
+                    .overlay(
+                        Capsule().strokeBorder(
+                            role == .destructive ? AgoraTheme.destructive.opacity(0.45) : AgoraTheme.ink.opacity(0.16),
+                            lineWidth: 1
+                        )
                     )
             )
-            .opacity(configuration.isPressed ? 0.85 : 1.0)
+            .contentShape(Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1.0) : 0.45)
+            .animation(.easeOut(duration: 0.15), value: isEnabled)
+    }
+}
+
+/// Short, consistent haptic cues. Safe to call from any main-actor UI code.
+@MainActor
+enum AgoraHaptics {
+    static func success() {
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
+    }
+
+    static func warning() {
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        #endif
+    }
+
+    static func error() {
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(.error)
+        #endif
+    }
+
+    static func selection() {
+        #if os(iOS)
+        UISelectionFeedbackGenerator().selectionChanged()
+        #endif
+    }
+
+    static func impact() {
+        #if os(iOS)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+}
+
+extension View {
+    /// `onChange` that uses the iOS 17 two-value form when available, so the app
+    /// stays warning-free on newer SDKs while keeping iOS 16 support.
+    @ViewBuilder
+    func onValueChange<Value: Equatable>(of value: Value, perform action: @escaping (Value) -> Void) -> some View {
+        if #available(iOS 17.0, macOS 14.0, *) {
+            onChange(of: value) { _, newValue in action(newValue) }
+        } else {
+            onChange(of: value, perform: action)
+        }
+    }
+
+    /// A 44-point minimum tap area for small text buttons, per Apple's HIG.
+    func agoraMinimumTapTarget() -> some View {
+        frame(minHeight: 44).contentShape(Rectangle())
     }
 }
 
@@ -87,7 +171,7 @@ struct AgoraTag: View {
             .font(AgoraTheme.tagFont)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .foregroundColor(AgoraTheme.ink)
+            .foregroundStyle(AgoraTheme.ink)
             .background(
                 Capsule().fill(AgoraTheme.tagBackground)
             )
@@ -127,50 +211,41 @@ struct AgoraExpandableText: View {
                         isExpanded ? "Show less" : "Show more",
                         systemImage: isExpanded ? "chevron.up" : "chevron.down"
                     )
-                    .font(AgoraTheme.tagFont.weight(.semibold))
-                    .foregroundColor(AgoraTheme.accent)
+                    .font(AgoraTheme.footnoteFont.weight(.semibold))
+                    .foregroundStyle(AgoraTheme.accentText)
+                    .agoraMinimumTapTarget()
                 }
                 .buttonStyle(.plain)
+                .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
                 .accessibilityHint(isExpanded ? "Collapses this text" : "Expands the full text")
             }
         }
-        .onChange(of: text) { _ in
+        .onValueChange(of: text) { _ in
             isExpanded = false
         }
     }
 }
 
 struct AgoraBackgroundView: View {
-    // Try multiple asset names so new logo sets can be picked up without code changes
-    private let coverCandidates: [String] = [
-        "AppLogo", // preferred new logo set name
-        "AppCover",
-        "Logo",
-        "Cover",
-        "Brand",
-        "BrandLogo"
-    ]
-
-    private func findCoverImage() -> Image? {
+    // Looked up once per launch rather than on every redraw. Any of these asset
+    // names, if added to the catalog later, becomes the background artwork.
+    private static let coverImage: Image? = {
+        let candidates = ["AppLogo", "AppCover", "Logo", "Cover", "Brand", "BrandLogo"]
         #if os(iOS) || os(tvOS) || os(visionOS)
-        for name in coverCandidates {
-            if let uiImage = UIImage(named: name) {
-                return Image(uiImage: uiImage)
-            }
+        for name in candidates {
+            if let uiImage = UIImage(named: name) { return Image(uiImage: uiImage) }
         }
         #elseif os(macOS)
-        for name in coverCandidates {
-            if let nsImage = NSImage(named: name) {
-                return Image(nsImage: nsImage)
-            }
+        for name in candidates {
+            if let nsImage = NSImage(named: name) { return Image(nsImage: nsImage) }
         }
         #endif
         return nil
-    }
+    }()
 
     var body: some View {
         ZStack {
-            if let image = findCoverImage() {
+            if let image = Self.coverImage {
                 GeometryReader { proxy in
                     image
                         .resizable()
@@ -190,9 +265,9 @@ struct AgoraBackgroundView: View {
                 fallbackBackground
             }
         }
+        .accessibilityHidden(true)
     }
 
-    // Previous gradient/shapes as a reusable fallback
     private var fallbackBackground: some View {
         ZStack {
             AgoraTheme.background
@@ -218,14 +293,16 @@ extension View {
     func agoraFieldStyle() -> some View {
         self
             .font(AgoraTheme.bodyFont)
-            .foregroundColor(AgoraTheme.ink)
-            .tint(AgoraTheme.accent)
+            .foregroundStyle(AgoraTheme.ink)
+            .tint(AgoraTheme.accentText)
             .padding(12)
-            .background(Color.white.opacity(0.85))
-            .cornerRadius(14)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.white.opacity(0.85))
+            )
             .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(AgoraTheme.cardStroke, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(AgoraTheme.ink.opacity(0.12), lineWidth: 1)
             )
     }
 }

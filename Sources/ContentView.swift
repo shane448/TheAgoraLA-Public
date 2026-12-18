@@ -45,25 +45,24 @@ struct ContentView: View {
                 }
             }
             .navigationBarHidden(true)
-            .alert("Changes Need Saving", isPresented: Binding(
-                get: { episodeStore.saveError != nil },
-                set: { if !$0 { episodeStore.saveError = nil } }
-            )) {
-                Button("Retry Save") { episodeStore.retrySaving() }
-                Button("Keep Editing", role: .cancel) { }
-            } message: {
-                Text(episodeStore.saveError ?? "Please retry saving your changes.")
-            }
+            .episodeSaveErrorAlert(episodeStore, isSuppressed: showEditor)
             .sheet(isPresented: $showEditor) {
-                ScrollView {
-                    PromptEditorView(episodeStore: episodeStore) { episodeID in
-                        guard episodeStore.episode.id == episodeID else { return false }
-                        viewModel.updateEpisode(episodeStore.episode)
-                        return viewModel.resetPromptProgress(for: episodeID)
+                // The editor supplies its own title, Done button and dismissal rules
+                // through this NavigationStack's bar, so they stay put while scrolling.
+                NavigationStack {
+                    ScrollView {
+                        PromptEditorView(episodeStore: episodeStore) { episodeID in
+                            guard episodeStore.episode.id == episodeID else { return false }
+                            viewModel.updateEpisode(episodeStore.episode)
+                            return viewModel.resetPromptProgress(for: episodeID)
+                        }
+                            .padding(.vertical, 24)
                     }
-                        .padding(.vertical, 24)
+                    .scrollDismissesKeyboard(.interactively)
+                    .background(AgoraBackgroundView())
                 }
-                .background(AgoraBackgroundView())
+                .tint(AgoraTheme.accentText)
+                .episodeSaveErrorAlert(episodeStore)
                 .onDisappear {
                     viewModel.updateEpisode(episodeStore.episode)
                 }
