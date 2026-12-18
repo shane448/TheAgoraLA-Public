@@ -6,7 +6,7 @@ final class EpisodeStore: ObservableObject {
     @Published private(set) var savedEpisodes: [Episode]
     @Published private(set) var isLibraryLoaded = false
     @Published var saveError: String?
-    private static let storageQueue = DispatchQueue(label: "Agora.episodeStorage", qos: .utility)
+    private let saveCoordinator = EpisodeSaveCoordinator()
     private var saveRevision = 0
     private let storageDirectory: URL?
 
@@ -74,7 +74,7 @@ final class EpisodeStore: ObservableObject {
             task = Task.detached(priority: .userInitiated) {
                 guard let url else { return .failure(CloudAnalysisError.service("Episode storage is unavailable.")) }
                 guard FileManager.default.fileExists(atPath: url.path) else { return .success([]) }
-                do { return .success(try JSONDecoder().decode([Episode].self, from: Data(contentsOf: url))) }
+                do { return .success(try EpisodeLibraryFile.read(from: url)) }
                 catch { return .failure(error) }
             }
             libraryLoadTask = task
@@ -409,7 +409,7 @@ final class EpisodeStore: ObservableObject {
     }
 
     private func persistLibrary() {
-        enqueueSave { _ in }
+        enqueueSave()
     }
 
     func retrySaving() {
@@ -422,48 +422,33 @@ final class EpisodeStore: ObservableObject {
         }
     }
 
-    // Capture immutable snapshots on the main actor; serialize disk writes so an
-    // older save can never overwrite a newer edit or episode selection.
-    private func enqueueSave(completion: @escaping (Result<Void, Error>) -> Void) {
+    // Capture immutable snapshots on the main actor; the coordinator writes only the
+    // newest one, so a burst of edits becomes one write and an older save can never
+    // overwrite a newer edit or episode selection.
+    private func enqueueSave(completion: (@Sendable (Result<Void, Error>) -> Void)? = nil) {
         saveRevision += 1
-        let revision = saveRevision
-        let current = episode
-        let library = isLibraryLoaded ? savedEpisodes : nil
-        let deferred = deferredLibraryEpisodes
-        let currentURL = currentStorageURL
-        let libraryURL = currentLibraryURL
-        Self.storageQueue.async {
-            let result = Result<Void, Error> {
-                guard let currentURL else {
-                    throw CloudAnalysisError.service("Episode storage is unavailable.")
-                }
-                try FileManager.default.createDirectory(at: currentURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try JSONEncoder().encode(current).write(to: currentURL, options: .atomic)
-                guard let libraryURL else {
-                    throw CloudAnalysisError.service("Library storage is unavailable.")
-                }
-                var savedLibrary = library ?? []
-                if library == nil {
-                    if FileManager.default.fileExists(atPath: libraryURL.path) {
-                        savedLibrary = try JSONDecoder().decode([Episode].self, from: Data(contentsOf: libraryURL))
-                    }
-                    for saved in deferred.reversed() {
-                        savedLibrary.removeAll { $0.id == saved.id }
-                        savedLibrary.insert(saved, at: 0)
-                    }
-                }
-                try JSONEncoder().encode(savedLibrary).write(to: libraryURL, options: .atomic)
+        let snapshot = EpisodeSaveSnapshot(
+            revision: saveRevision,
+            current: episode,
+            library: isLibraryLoaded ? savedEpisodes : nil,
+            deferred: deferredLibraryEpisodes,
+            currentURL: currentStorageURL,
+            libraryURL: currentLibraryURL
+        )
+        saveCoordinator.submit(snapshot) { revision, result in
+            Task { @MainActor in
+                self.finishSave(revision: revision, result: result)
+                completion?(result)
             }
-            Task { @MainActor [weak self] in
-                if let self, self.saveRevision == revision {
-                    switch result {
-                    case .success: self.saveError = nil
-                    case .failure:
-                        self.saveError = "Your latest changes could not be saved. They are still open in Agora. Free some device storage if needed, then tap Retry Save before closing the app."
-                    }
-                }
-                completion(result)
-            }
+        }
+    }
+
+    private func finishSave(revision: Int, result: Result<Void, Error>) {
+        guard saveRevision == revision else { return }
+        switch result {
+        case .success: saveError = nil
+        case .failure:
+            saveError = "Your latest changes could not be saved. They are still open in Agora. Free some device storage if needed, then tap Retry Save before closing the app."
         }
     }
 
@@ -478,5 +463,115 @@ final class EpisodeStore: ObservableObject {
         components.fragment = nil
         components.query = nil
         return components.url ?? url
+    }
+}
+
+/// Everything one save writes, captured on the main actor.
+private struct EpisodeSaveSnapshot: Sendable {
+    let revision: Int
+    let current: Episode
+    let library: [Episode]?
+    let deferred: [Episode]
+    let currentURL: URL?
+    let libraryURL: URL?
+
+    func write() throws {
+        guard let currentURL else {
+            throw CloudAnalysisError.service("Episode storage is unavailable.")
+        }
+        try FileManager.default.createDirectory(at: currentURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(current).write(to: currentURL, options: .atomic)
+        guard let libraryURL else {
+            throw CloudAnalysisError.service("Library storage is unavailable.")
+        }
+        var savedLibrary = library ?? []
+        if library == nil {
+            if FileManager.default.fileExists(atPath: libraryURL.path) {
+                savedLibrary = try EpisodeLibraryFile.read(from: libraryURL)
+            }
+            for saved in deferred.reversed() {
+                savedLibrary.removeAll { $0.id == saved.id }
+                savedLibrary.insert(saved, at: 0)
+            }
+        }
+        try JSONEncoder().encode(savedLibrary).write(to: libraryURL, options: .atomic)
+    }
+}
+
+/// Writes saves in order on one background queue. When several arrive while a
+/// write is in progress, only the newest is written; every waiter hears its result.
+private final class EpisodeSaveCoordinator: @unchecked Sendable {
+    typealias Waiter = @Sendable (_ writtenRevision: Int, _ result: Result<Void, Error>) -> Void
+
+    private static let queue = DispatchQueue(label: "Agora.episodeStorage", qos: .utility)
+    private let lock = NSLock()
+    private var pending: EpisodeSaveSnapshot?
+    private var waiters: [Waiter] = []
+    private var isDrainScheduled = false
+
+    func submit(_ snapshot: EpisodeSaveSnapshot, waiter: @escaping Waiter) {
+        lock.lock()
+        pending = snapshot
+        waiters.append(waiter)
+        let needsDrain = !isDrainScheduled
+        isDrainScheduled = true
+        lock.unlock()
+        if needsDrain {
+            Self.queue.async { self.drain() }
+        }
+    }
+
+    private func drain() {
+        lock.lock()
+        let snapshot = pending
+        let currentWaiters = waiters
+        pending = nil
+        waiters = []
+        isDrainScheduled = false
+        lock.unlock()
+        guard let snapshot else { return }
+        let result = Result<Void, Error> { try snapshot.write() }
+        for waiter in currentWaiters { waiter(snapshot.revision, result) }
+    }
+}
+
+/// Reads the saved library one episode at a time, so a single unreadable episode
+/// can't hide the rest. When any episode is skipped, the original file is copied
+/// aside first so nothing is lost when the library is next saved.
+enum EpisodeLibraryFile {
+    private struct LossyEpisode: Decodable {
+        let episode: Episode?
+
+        init(from decoder: Decoder) throws {
+            episode = try? Episode(from: decoder)
+        }
+    }
+
+    static func read(from url: URL) throws -> [Episode] {
+        let data = try Data(contentsOf: url)
+        let entries = try JSONDecoder().decode([LossyEpisode].self, from: data)
+        let episodes = entries.compactMap(\.episode)
+        if episodes.count < entries.count {
+            try preserveOriginal(data, beside: url)
+        }
+        return episodes
+    }
+
+    static func backupURLs(beside url: URL) -> [URL] {
+        let directory = url.deletingLastPathComponent()
+        let prefix = url.deletingPathExtension().lastPathComponent + "-backup-"
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return names.filter { $0.hasPrefix(prefix) }.sorted().map { directory.appendingPathComponent($0) }
+    }
+
+    private static func preserveOriginal(_ data: Data, beside url: URL) throws {
+        // The same damaged file is backed up once, however many times it is read.
+        if backupURLs(beside: url).contains(where: { (try? Data(contentsOf: $0)) == data }) { return }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let name = url.deletingPathExtension().lastPathComponent
+            + "-backup-\(formatter.string(from: Date()))-\(UUID().uuidString.prefix(8)).json"
+        try data.write(to: url.deletingLastPathComponent().appendingPathComponent(name), options: .atomic)
     }
 }

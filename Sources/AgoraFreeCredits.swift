@@ -120,12 +120,17 @@ enum AgoraFreeCredits {
         }
     }
 
-    static func formatted(_ amount: Double) -> String {
+    /// Formatters are costly to create, so this one is shared.
+    private static let currencyFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
         formatter.currencyCode = "USD"
         formatter.locale = Locale(identifier: "en_US")
-        return formatter.string(from: NSNumber(value: max(0, amount))) ?? String(format: "$%.2f", max(0, amount))
+        return formatter
+    }()
+
+    static func formatted(_ amount: Double) -> String {
+        currencyFormatter.string(from: NSNumber(value: max(0, amount))) ?? String(format: "$%.2f", max(0, amount))
     }
 
     /// A random identifier for this install, kept in the Keychain so it survives reinstalls.
@@ -146,13 +151,21 @@ enum AgoraFreeCredits {
             return value
         }
         let value = UUID().uuidString.lowercased()
-        SecItemAdd([
+        let identity: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
             kSecAttrAccount as String: installAccount,
+        ]
+        let attributes: [String: Any] = [
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
             kSecValueData as String: Data(value.utf8),
-        ] as CFDictionary, nil)
+        ]
+        // Replaces an unreadable value in place instead of failing as a duplicate.
+        if SecItemUpdate(identity as CFDictionary, attributes as CFDictionary) == errSecItemNotFound {
+            var item = identity
+            item.merge(attributes) { _, new in new }
+            SecItemAdd(item as CFDictionary, nil)
+        }
         return value
     }
 }

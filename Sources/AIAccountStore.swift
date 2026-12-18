@@ -256,6 +256,12 @@ final class AIAccountStore: NSObject, ObservableObject {
                 }
             } else if isUsingFreeCredits, AgoraFreeCredits.isSpentResponse(statusCode: http.statusCode, data: data) {
                 markFreeCreditsUsedUp()
+            } else if http.statusCode == 401, isUsingFreeCredits {
+                switch await Self.reissueFreeCreditsKey(replacing: key) {
+                case .replaced: isConnected = true
+                case .ended: markFreeCreditsUsedUp()
+                case .unavailable: break
+                }
             } else if http.statusCode == 401 {
                 invalidateConnection()
             }
@@ -268,6 +274,50 @@ final class AIAccountStore: NSObject, ObservableObject {
         Self.deleteAPIKey()
         isConnected = false
         isUsingFreeCredits = false
+    }
+
+    /// Handles `.aiConnectionInvalidated`. The key is removed only if it is still the
+    /// one that was rejected, so a late failure can't disconnect a newly saved key.
+    func invalidateConnection(matching notification: Notification) {
+        if let rejected = notification.userInfo?[Self.keyFingerprintUserInfoKey] as? String,
+           let current = Self.readAPIKey(),
+           Self.keyFingerprint(current) != rejected {
+            return
+        }
+        invalidateConnection()
+    }
+
+    nonisolated static let keyFingerprintUserInfoKey = "TheAgoraLA.KeyFingerprint"
+
+    /// A short, non-reversible identifier for comparing keys without exposing them.
+    nonisolated static func keyFingerprint(_ key: String) -> String {
+        SHA256.hash(data: Data(key.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    enum FreeCreditsReissueOutcome: Sendable {
+        case replaced(String)
+        case ended
+        case unavailable
+    }
+
+    /// Asks The Agora's service for a fresh free-credit key carrying the remaining
+    /// balance, after OpenRouter rejected the saved one. Concurrent requests share one
+    /// reissue, and a key that was already replaced is simply returned.
+    nonisolated static func reissueFreeCreditsKey(replacing staleKey: String) async -> FreeCreditsReissueOutcome {
+        await FreeCreditsReissuer.shared.reissue(replacing: staleKey)
+    }
+
+    fileprivate nonisolated static func performFreeCreditsReissue() async -> FreeCreditsReissueOutcome {
+        guard AgoraFreeCredits.isOffered else { return .unavailable }
+        do {
+            let grant = try await AgoraFreeCredits.claim()
+            guard saveAPIKey(grant.key, isFreeCredits: true) else { return .unavailable }
+            return .replaced(grant.key)
+        } catch let error as AgoraFreeCredits.ClaimError where error.permanentlyEndsFreeCredits {
+            return .ended
+        } catch {
+            return .unavailable
+        }
     }
 
     nonisolated static func apiKey() -> String? {
@@ -371,29 +421,41 @@ final class AIAccountStore: NSObject, ObservableObject {
         Data(SHA256.hash(data: Data(verifier.utf8))).base64URLEncodedString()
     }
 
-    private nonisolated static func saveAPIKey(_ key: String, isFreeCredits: Bool) -> Bool {
-        deleteAPIKey()
+    /// Replaces the saved key in place, so a failed write never leaves the listener
+    /// disconnected from the key that was working.
+    fileprivate nonisolated static func saveAPIKey(_ key: String, isFreeCredits: Bool) -> Bool {
+        guard upsertKeychainItem(account: keychainAccount, value: Data(key.utf8)) else { return false }
+        if isFreeCredits {
+            guard upsertKeychainItem(account: keySourceAccount, value: Data(freeCreditsSource.utf8)) else {
+                deleteAPIKey()
+                return false
+            }
+        } else {
+            SecItemDelete([
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: keychainService,
+                kSecAttrAccount as String: keySourceAccount,
+            ] as CFDictionary)
+        }
+        return true
+    }
+
+    private nonisolated static func upsertKeychainItem(account: String, value: Data) -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-            kSecValueData as String: Data(key.utf8),
+            kSecAttrAccount as String: account,
         ]
-        guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else { return false }
-        guard isFreeCredits else { return true }
-        let source: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keySourceAccount,
+        let attributes: [String: Any] = [
+            kSecValueData as String: value,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-            kSecValueData as String: Data(freeCreditsSource.utf8),
         ]
-        guard SecItemAdd(source as CFDictionary, nil) == errSecSuccess else {
-            deleteAPIKey()
-            return false
-        }
-        return true
+        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecSuccess { return true }
+        guard status == errSecItemNotFound else { return false }
+        var item = query
+        item.merge(attributes) { _, new in new }
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
     private nonisolated static func readAPIKey() -> String? {
@@ -441,5 +503,23 @@ private extension Data {
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
+    }
+}
+
+/// Lets concurrent requests that hit the same rejected free-credit key share one reissue.
+private actor FreeCreditsReissuer {
+    static let shared = FreeCreditsReissuer()
+    private var inFlight: Task<AIAccountStore.FreeCreditsReissueOutcome, Never>?
+
+    func reissue(replacing staleKey: String) async -> AIAccountStore.FreeCreditsReissueOutcome {
+        if let current = AIAccountStore.apiKey(), current != staleKey, AIAccountStore.usesFreeCredits() {
+            return .replaced(current)
+        }
+        if let inFlight { return await inFlight.value }
+        let task = Task { await AIAccountStore.performFreeCreditsReissue() }
+        inFlight = task
+        let outcome = await task.value
+        inFlight = nil
+        return outcome
     }
 }

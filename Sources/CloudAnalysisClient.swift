@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Security
 
 enum CloudAnalysisError: LocalizedError {
     case notConfigured
@@ -84,7 +85,7 @@ struct CloudAnalysisClient {
         model: String,
         providerAPIKey: String,
         forceRefresh: Bool = false,
-        progress: @escaping (String) -> Void
+        progress: @escaping @Sendable (String) -> Void
     ) async throws -> (EpisodeAnalysisResult, URL, UUID) {
         progress("Securely sending the episode to cloud analysis...")
         let pending = try await submit(
@@ -143,7 +144,7 @@ struct CloudAnalysisClient {
         return pending
     }
 
-    func resumePending(progress: @escaping (String) -> Void) async throws -> (EpisodeAnalysisResult, URL, UUID)? {
+    func resumePending(progress: @escaping @Sendable (String) -> Void) async throws -> (EpisodeAnalysisResult, URL, UUID)? {
         guard let pending = Self.pendingAnalysis else { return nil }
         progress("Reconnecting to your cloud analysis...")
         return (try await waitForCompletion(pending, progress: progress), pending.expectedAudioURL, pending.jobID)
@@ -169,6 +170,7 @@ struct CloudAnalysisClient {
 
     func deleteCloudData() async throws {
         _ = try await authorizedRequest(path: "v1/me", method: "DELETE")
+        CloudSessionTokenStore.delete()
         for key in [Self.sessionKey, Self.installationKey, Self.pendingKey, Self.acknowledgementsKey] {
             UserDefaults.standard.removeObject(forKey: key)
         }
@@ -180,7 +182,7 @@ struct CloudAnalysisClient {
 
     private func waitForCompletion(
         _ pending: PendingCloudAnalysis,
-        progress: @escaping (String) -> Void
+        progress: @escaping @Sendable (String) -> Void
     ) async throws -> EpisodeAnalysisResult {
         var pollDelayNanoseconds: UInt64 = 2_000_000_000
         while true {
@@ -212,7 +214,7 @@ struct CloudAnalysisClient {
             let (data, response) = try await send(request)
             guard let http = response as? HTTPURLResponse else { throw CloudAnalysisError.invalidResponse }
             if http.statusCode == 401, attempt == 0 {
-                UserDefaults.standard.removeObject(forKey: Self.sessionKey)
+                CloudSessionTokenStore.delete()
                 token = try await sessionToken()
                 continue
             }
@@ -238,7 +240,12 @@ struct CloudAnalysisClient {
     }
 
     private func sessionToken() async throws -> String {
-        if let token = UserDefaults.standard.string(forKey: Self.sessionKey), !token.isEmpty { return token }
+        // Earlier versions kept the session token in preferences; move it once.
+        if let legacy = UserDefaults.standard.string(forKey: Self.sessionKey) {
+            if !legacy.isEmpty { CloudSessionTokenStore.save(legacy) }
+            UserDefaults.standard.removeObject(forKey: Self.sessionKey)
+        }
+        if let token = CloudSessionTokenStore.read(), !token.isEmpty { return token }
         let installationID: String
         if let saved = UserDefaults.standard.string(forKey: Self.installationKey), UUID(uuidString: saved) != nil {
             installationID = saved
@@ -262,7 +269,7 @@ struct CloudAnalysisClient {
                     ?? "The cloud session could not be started."
             )
         }
-        UserDefaults.standard.set(token, forKey: Self.sessionKey)
+        CloudSessionTokenStore.save(token)
         return token
     }
 
@@ -412,5 +419,46 @@ private struct CloudEpisodeResult: Decodable {
         let digest = SHA256.hash(data: Data("\(prompt.time)|\(prompt.question)|\(prompt.expectedAnswer)".utf8))
         let bytes = Array(digest.prefix(16))
         return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+    }
+}
+
+/// The cloud session token is a credential, so it lives in the Keychain on this
+/// device only, never in preferences or backups.
+private enum CloudSessionTokenStore {
+    private static let service = "com.theagora.la.personal-ai"
+    private static let account = "agora-cloud-session"
+
+    private static var query: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+    }
+
+    static func read() -> String? {
+        var request = query
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func save(_ token: String) {
+        let attributes: [String: Any] = [
+            kSecValueData as String: Data(token.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        guard status == errSecItemNotFound else { return }
+        var item = query
+        item.merge(attributes) { _, new in new }
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    static func delete() {
+        SecItemDelete(query as CFDictionary)
     }
 }

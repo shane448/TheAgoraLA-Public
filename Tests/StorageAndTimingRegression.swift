@@ -38,6 +38,33 @@ struct EpisodeAnalysisResult {
         precondition(legacyPrompt.timingVerified == false)
 
         let libraryURL = directory.appendingPathComponent("episode-library.json")
+
+        // A burst of edits is coalesced, and the newest one is what reaches disk.
+        for index in 1...25 { reopened.updateTitle("edit \(index)") }
+        try await reopened.saveAnalysis(analysis, expectedAudioURL: reopened.episode.audioURL)
+        let afterBurst = EpisodeStore(storageDirectory: directory)
+        await afterBurst.loadLibraryIfNeeded()
+        precondition(afterBurst.episode.title == "edit 25", "The newest edit was not the one saved.")
+        precondition(afterBurst.savedEpisodes.contains { $0.title == "edit 25" }, "The library missed the newest edit.")
+
+        // One unreadable episode no longer hides the rest, and the original file is kept.
+        let intact = try Data(contentsOf: libraryURL)
+        var entries = try JSONSerialization.jsonObject(with: intact) as! [Any]
+        let readableCount = entries.count
+        entries.append(["id": "not-a-uuid", "title": 7])
+        let partlyDamaged = try JSONSerialization.data(withJSONObject: entries)
+        try partlyDamaged.write(to: libraryURL)
+        let tolerant = EpisodeStore(storageDirectory: directory)
+        await tolerant.loadLibraryIfNeeded()
+        precondition(tolerant.isLibraryLoaded && tolerant.saveError == nil, "One damaged episode blocked the library.")
+        precondition(tolerant.savedEpisodes.count == readableCount, "Readable episodes were lost.")
+        let backups = EpisodeLibraryFile.backupURLs(beside: libraryURL)
+        precondition(backups.count == 1 && (try? Data(contentsOf: backups[0])) == partlyDamaged, "The original library was not backed up.")
+        _ = try EpisodeLibraryFile.read(from: libraryURL)
+        precondition(EpisodeLibraryFile.backupURLs(beside: libraryURL).count == 1, "The same file was backed up twice.")
+        try intact.write(to: libraryURL)
+        backups.forEach { try? FileManager.default.removeItem(at: $0) }
+
         let damaged = Data("intentionally damaged test data".utf8)
         try damaged.write(to: libraryURL)
         let damagedStore = EpisodeStore(storageDirectory: directory)
@@ -49,6 +76,6 @@ struct EpisodeAnalysisResult {
         } catch { }
         let retained = try Data(contentsOf: libraryURL)
         precondition(retained == damaged)
-        print("PASS: multiple imports survive relaunch; caption evidence timing; legacy decoding; damaged library preservation.")
+        print("PASS: multiple imports survive relaunch; caption evidence timing; legacy decoding; damaged library preservation; coalesced saves; tolerant library loading with backup.")
     }
 }

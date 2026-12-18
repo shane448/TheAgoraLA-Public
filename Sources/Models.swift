@@ -88,11 +88,13 @@ enum AnswerAnalysisDepth: Int, CaseIterable {
         }
     }
 
+    /// How long to wait for a grade before falling back to the offline estimate.
+    /// Grading never waits for a connection, so offline answers resolve at once.
     var timeoutInterval: TimeInterval {
         switch self {
-        case .quick: return 40
-        case .thorough: return 60
-        case .deepest: return 90
+        case .quick: return 30
+        case .thorough: return 45
+        case .deepest: return 60
         }
     }
 }
@@ -219,7 +221,7 @@ struct Prompt: Identifiable, Codable {
     }
 }
 
-struct TimedTranscriptSegment {
+struct TimedTranscriptSegment: Equatable, Sendable {
     let start: Double
     let end: Double
     let text: String
@@ -227,9 +229,11 @@ struct TimedTranscriptSegment {
 
 enum TranscriptTiming {
     static let markerPattern = #"\[\[AUDIO_SECONDS ([0-9.]+)-([0-9.]+)\]\]"#
+    private static let markerExpression = try? NSRegularExpression(pattern: markerPattern)
+    private static let nonWordExpression = try? NSRegularExpression(pattern: #"[^\p{L}\p{N}\s]"#)
 
     static func segments(in transcript: String) -> [TimedTranscriptSegment] {
-        guard let regex = try? NSRegularExpression(pattern: markerPattern) else { return [] }
+        guard let regex = markerExpression else { return [] }
         let source = transcript as NSString
         let matches = regex.matches(in: transcript, range: NSRange(location: 0, length: source.length))
         return matches.enumerated().compactMap { index, match in
@@ -249,27 +253,71 @@ enum TranscriptTiming {
     }
 
     static func plainText(_ transcript: String) -> String {
-        transcript.replacingOccurrences(of: markerPattern, with: " ", options: .regularExpression)
+        guard let regex = markerExpression else {
+            return transcript.replacingOccurrences(of: markerPattern, with: " ", options: .regularExpression)
+        }
+        let range = NSRange(transcript.startIndex..., in: transcript)
+        return regex.stringByReplacingMatches(in: transcript, range: range, withTemplate: " ")
     }
 
     static func normalized(_ text: String) -> String {
-        text.lowercased().replacingOccurrences(of: #"[^\p{L}\p{N}\s]"#, with: " ", options: .regularExpression)
-            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        let lowered = text.lowercased()
+        let stripped: String
+        if let regex = nonWordExpression {
+            stripped = regex.stringByReplacingMatches(in: lowered, range: NSRange(lowered.startIndex..., in: lowered), withTemplate: " ")
+        } else {
+            stripped = lowered.replacingOccurrences(of: #"[^\p{L}\p{N}\s]"#, with: " ", options: .regularExpression)
+        }
+        return stripped.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 
+    /// Convenience for a single lookup. For many quotes against one transcript,
+    /// build a `TranscriptEvidenceIndex` once and reuse it.
     static func evidenceEnd(quote: String, transcript: String) -> Double? {
-        let key = normalized(quote)
-        guard key.count >= 20 else { return nil }
+        TranscriptEvidenceIndex(transcript: transcript).evidenceEnd(quote: quote)
+    }
+}
+
+/// The timed transcript, normalized once, so each evidence quote can be located
+/// with a single substring search instead of re-parsing the whole transcript.
+struct TranscriptEvidenceIndex: Sendable {
+    private let text: String
+    /// UTF-8 offset where each segment's text ends, paired with that segment's end time.
+    private let spanUpperBounds: [Int]
+    private let spanEnds: [Double]
+
+    init(transcript: String) {
         var text = ""
-        var spans: [(upper: Int, end: Double)] = []
-        for segment in segments(in: transcript) {
+        var upperBounds: [Int] = []
+        var ends: [Double] = []
+        for segment in TranscriptTiming.segments(in: transcript) {
+            let normalized = TranscriptTiming.normalized(segment.text)
+            guard !normalized.isEmpty else { continue }
             if !text.isEmpty { text += " " }
-            text += normalized(segment.text)
-            spans.append((text.count, segment.end))
+            text += normalized
+            upperBounds.append(text.utf8.count)
+            ends.append(segment.end)
         }
-        guard let range = text.range(of: key, options: .backwards) else { return nil }
-        let upper = text.distance(from: text.startIndex, to: range.upperBound)
-        return spans.first { $0.upper >= upper }?.end
+        self.text = text
+        self.spanUpperBounds = upperBounds
+        self.spanEnds = ends
+    }
+
+    var isEmpty: Bool { spanEnds.isEmpty }
+
+    /// The end time of the last segment containing the quote, or nil when the quote
+    /// is too short to be distinctive or was never spoken.
+    func evidenceEnd(quote: String) -> Double? {
+        let key = TranscriptTiming.normalized(quote)
+        guard key.count >= 20, let range = text.range(of: key, options: .backwards) else { return nil }
+        let upper = text.utf8.distance(from: text.utf8.startIndex, to: range.upperBound)
+        var low = 0
+        var high = spanUpperBounds.count
+        while low < high {
+            let middle = (low + high) / 2
+            if spanUpperBounds[middle] >= upper { high = middle } else { low = middle + 1 }
+        }
+        return low < spanEnds.count ? spanEnds[low] : nil
     }
 }
 

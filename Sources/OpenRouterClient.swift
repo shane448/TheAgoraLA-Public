@@ -1,4 +1,5 @@
 import AVFoundation
+import CryptoKit
 import Foundation
 
 extension Notification.Name {
@@ -94,20 +95,47 @@ private final class ExportSessionBox: @unchecked Sendable {
 final class OpenRouterClient: @unchecked Sendable {
     private let chatURL = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
     private let transcriptionURL = URL(string: "https://openrouter.ai/api/v1/audio/transcriptions")!
+    /// Downloads wait briefly for a connection and resume after drops.
     private static let audioDownloadSession: URLSession = {
         let configuration = URLSessionConfiguration.default
         configuration.waitsForConnectivity = true
-        configuration.timeoutIntervalForRequest = 180
-        configuration.timeoutIntervalForResource = 900
+        configuration.timeoutIntervalForRequest = 90
+        configuration.timeoutIntervalForResource = 1_800
         return URLSession(configuration: configuration)
     }()
-    private static let aiSession: URLSession = {
+    /// Analysis streams, so the per-request idle timeout only has to cover the gap
+    /// between keep-alive events; the total allows for long reasoning on long episodes.
+    private static let analysisSession: URLSession = {
         let configuration = URLSessionConfiguration.default
-        configuration.waitsForConnectivity = true
-        configuration.timeoutIntervalForRequest = 180
-        configuration.timeoutIntervalForResource = 600
+        configuration.waitsForConnectivity = false
+        configuration.timeoutIntervalForRequest = 120
+        configuration.timeoutIntervalForResource = 1_800
         return URLSession(configuration: configuration)
     }()
+    /// Grading must answer quickly or fall back to the offline estimate, so it never
+    /// waits for a connection.
+    private static let gradingSession: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.waitsForConnectivity = false
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 75
+        return URLSession(configuration: configuration)
+    }()
+
+    private enum RequestPurpose {
+        case analysis
+        case grading
+    }
+
+    private enum RequestBody {
+        case data(Data)
+        case file(URL)
+    }
+
+    private enum FailureDecision {
+        case retry(after: TimeInterval)
+        case retryWithKey(String)
+    }
 
     private struct ExtractedIdea: Codable {
         let id: String
@@ -545,7 +573,8 @@ final class OpenRouterClient: @unchecked Sendable {
                 maxTokens: analysisDepth.maxTokens,
                 reasoningEffort: analysisDepth.reasoningEffort,
                 timeoutInterval: analysisDepth.timeoutInterval,
-                modelID: "openai/gpt-4.1-mini"
+                modelID: "openai/gpt-4.1-mini",
+                purpose: .grading
             )
         } catch let error as OpenRouterClientError where error.canRetryGrading {
             data = try await structuredCompletion(
@@ -555,8 +584,9 @@ final class OpenRouterClient: @unchecked Sendable {
                 schema: schema,
                 maxTokens: 700,
                 reasoningEffort: nil,
-                timeoutInterval: 35,
-                modelID: "openai/gpt-4.1-nano"
+                timeoutInterval: 25,
+                modelID: "openai/gpt-4.1-nano",
+                purpose: .grading
             )
         }
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -585,7 +615,9 @@ final class OpenRouterClient: @unchecked Sendable {
         let staged = try await stageAudio(from: audioURL, progress: progress)
         defer { if staged.shouldRemove { try? FileManager.default.removeItem(at: staged.url) } }
 
-        let asset = AVURLAsset(url: staged.url)
+        // Precise timing reads the whole local file once, so variable-bitrate MP3s
+        // report true times and every prompt lands after the passage it depends on.
+        let asset = AVURLAsset(url: staged.url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let durationTime: CMTime
         do {
             durationTime = try await asset.load(.duration)
@@ -597,70 +629,59 @@ final class OpenRouterClient: @unchecked Sendable {
             throw OpenRouterClientError.audioTooLarge
         }
 
-        let segmentLength = 480.0
-        let segmentCount = max(1, Int(ceil(duration / segmentLength)))
+        let parts = TranscriptionPlan.parts(duration: duration)
+        let cache = TranscriptionPartCache(audioURL: audioURL, duration: duration, partCount: parts.count)
         let transcriptParts = try await prepareAndTranscribeSegments(
-            asset: asset,
-            duration: duration,
-            segmentLength: segmentLength,
-            segmentCount: segmentCount,
-            maximumConcurrentRequests: 3,
+            sourceURL: staged.url,
+            parts: parts,
+            cache: cache,
+            maximumConcurrentRequests: 4,
             progress: progress
         )
+        cache.removeAll()
 
-        let transcript = transcriptParts.joined(separator: " ")
+        let transcript = transcriptParts
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard transcript.split(whereSeparator: { $0.isWhitespace }).count >= 120 else {
-            throw OpenRouterClientError.invalidResponse
+        guard TranscriptTiming.plainText(transcript).split(whereSeparator: { $0.isWhitespace }).count >= 120 else {
+            throw OpenRouterClientError.service("Too little speech was found in this episode to create reliable questions.")
         }
         return TranscriptionResult(transcript: transcript, duration: duration)
     }
 
     private func prepareAndTranscribeSegments(
-        asset: AVAsset,
-        duration: Double,
-        segmentLength: Double,
-        segmentCount: Int,
+        sourceURL: URL,
+        parts: [TranscriptionPlan.Part],
+        cache: TranscriptionPartCache,
         maximumConcurrentRequests: Int,
         progress: @escaping @Sendable (String) -> Void
     ) async throws -> [String] {
-        let concurrency = min(max(maximumConcurrentRequests, 1), segmentCount)
+        let concurrency = min(max(maximumConcurrentRequests, 1), parts.count)
         return try await withThrowingTaskGroup(of: (Int, String).self) { group in
-            var results = Array(repeating: "", count: segmentCount)
+            var results = Array(repeating: "", count: parts.count)
             var nextIndex = 0
             var completed = 0
 
-            func addSegment(_ index: Int) {
+            func addPart(_ part: TranscriptionPlan.Part) {
                 group.addTask { [self] in
-                    try Task.checkCancellation()
-                    let start = Double(index) * segmentLength
-                    let length = min(segmentLength, duration - start)
-                    let outputURL = FileManager.default.temporaryDirectory
-                        .appendingPathComponent("agora-segment-\(UUID().uuidString).m4a")
-                    defer { try? FileManager.default.removeItem(at: outputURL) }
-                    try await exportSegment(asset: asset, start: start, duration: length, outputURL: outputURL)
-                    let text = try await transcribeFile(at: outputURL, format: "m4a")
-                    let local = TranscriptTiming.segments(in: text)
-                    guard let last = local.last, last.end >= length * 0.80,
-                          local.allSatisfy({ $0.end <= length + 2 }) else {
-                        throw OpenRouterClientError.service("One audio part was only partially transcribed. Retry the episode; incomplete questions were not saved.")
-                    }
-                    let absolute = local.map { TimedTranscriptSegment(start: $0.start + start, end: $0.end + start, text: $0.text) }
-                    return (index, TranscriptTiming.annotate(absolute))
+                    (part.index, try await transcribePart(part, sourceURL: sourceURL, cache: cache))
                 }
             }
 
+            progress("Transcribing the episode... 0 of \(parts.count) parts")
             for _ in 0..<concurrency {
-                addSegment(nextIndex)
+                addPart(parts[nextIndex])
                 nextIndex += 1
             }
             while let (index, text) = try await group.next() {
                 results[index] = text
                 completed += 1
-                progress("Prepared and transcribed \(completed) of \(segmentCount) audio parts...")
-                if nextIndex < segmentCount {
-                    addSegment(nextIndex)
+                let percent = Int((Double(completed) / Double(parts.count) * 100).rounded())
+                progress("Transcribing the episode... \(completed) of \(parts.count) parts (\(percent)%)")
+                if nextIndex < parts.count {
+                    addPart(parts[nextIndex])
                     nextIndex += 1
                 }
             }
@@ -668,45 +689,60 @@ final class OpenRouterClient: @unchecked Sendable {
         }
     }
 
-    private func transcribeSegments(
-        _ urls: [URL],
-        maximumConcurrentRequests: Int,
-        progress: @escaping @Sendable (String) -> Void
-    ) async throws -> [String] {
-        guard !urls.isEmpty else { return [] }
-        let concurrency = min(max(maximumConcurrentRequests, 1), urls.count)
-
-        return try await withThrowingTaskGroup(
-            of: (Int, String).self,
-            returning: [String].self
-        ) { group in
-            var results = Array(repeating: "", count: urls.count)
-            var nextIndex = 0
-            var completed = 0
-
-            for _ in 0..<concurrency {
-                let index = nextIndex
-                nextIndex += 1
-                group.addTask { [self] in
-                    (index, try await transcribeFile(at: urls[index], format: "m4a"))
+    /// Encodes and transcribes one part, retrying twice when the failure is temporary,
+    /// and reuses a part already transcribed by an earlier attempt at this episode.
+    private func transcribePart(
+        _ part: TranscriptionPlan.Part,
+        sourceURL: URL,
+        cache: TranscriptionPartCache
+    ) async throws -> String {
+        if let cached = cache.text(forPart: part.index) { return cached }
+        var attempt = 0
+        while true {
+            try Task.checkCancellation()
+            do {
+                let outputURL = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("agora-part-\(UUID().uuidString).m4a")
+                defer { try? FileManager.default.removeItem(at: outputURL) }
+                try await encodePart(sourceURL: sourceURL, start: part.start, duration: part.length, outputURL: outputURL)
+                let response = try await transcribeFile(at: outputURL, format: "m4a")
+                guard TranscriptionPlan.partIsComplete(
+                    segments: response.segments,
+                    reportedDuration: response.reportedDuration,
+                    partLength: part.length,
+                    isFinalPart: part.isFinal
+                ) else {
+                    throw IncompleteTranscriptionPart()
                 }
-            }
-
-            while let (index, text) = try await group.next() {
-                results[index] = text
-                completed += 1
-                progress("Transcribed \(completed) of \(urls.count) audio parts...")
-
-                if nextIndex < urls.count {
-                    let index = nextIndex
-                    nextIndex += 1
-                    group.addTask { [self] in
-                        (index, try await transcribeFile(at: urls[index], format: "m4a"))
+                let absolute = response.segments.map {
+                    TimedTranscriptSegment(start: $0.start + part.start, end: $0.end + part.start, text: $0.text)
+                }
+                let text = TranscriptTiming.annotate(absolute)
+                cache.store(text, forPart: part.index)
+                return text
+            } catch {
+                attempt += 1
+                guard attempt < 3, Self.isRetryableTranscriptionFailure(error) else {
+                    if error is IncompleteTranscriptionPart {
+                        throw OpenRouterClientError.service("Part of the episode couldn't be transcribed completely. Nothing was saved; please try again.")
                     }
+                    throw error
                 }
+                try await Task.sleep(nanoseconds: UInt64(Double(attempt) * 2.5 * 1_000_000_000))
             }
-            return results
         }
+    }
+
+    private struct IncompleteTranscriptionPart: Error {}
+
+    /// Request-level retries already covered busy and unreachable servers, so a part
+    /// is re-sent only after a dropped or timed-out upload, an unreadable reply, or
+    /// a transcript that stopped early.
+    private static func isRetryableTranscriptionFailure(_ error: Error) -> Bool {
+        if error is IncompleteTranscriptionPart { return true }
+        if let urlError = error as? URLError { return urlError.code != .cancelled }
+        if case .invalidResponse = error as? OpenRouterClientError { return true }
+        return false
     }
 
     private var qualityScoresSchema: [String: Any] {
@@ -735,10 +771,11 @@ final class OpenRouterClient: @unchecked Sendable {
         schema: [String: Any],
         maxTokens: Int,
         reasoningEffort: String? = "medium",
-        timeoutInterval: TimeInterval = 300,
-        modelID: String? = nil
+        timeoutInterval: TimeInterval = 120,
+        modelID: String? = nil,
+        purpose: RequestPurpose = .analysis,
+        allowsTruncationRetry: Bool = true
     ) async throws -> Data {
-        let key = try apiKey()
         var payload: [String: Any] = [
             "model": modelID ?? AIAccountStore.selectedModelID(),
             "messages": [
@@ -754,21 +791,45 @@ final class OpenRouterClient: @unchecked Sendable {
         if let reasoningEffort {
             payload["reasoning"] = ["effort": reasoningEffort]
         }
-        var request = URLRequest(url: chatURL)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(AppLinks.home.absoluteString, forHTTPHeaderField: "HTTP-Referer")
-        request.setValue("Agora Interactive Podcast", forHTTPHeaderField: "X-OpenRouter-Title")
-        request.timeoutInterval = timeoutInterval
-        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
 
-        let data = try await perform(request)
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let choices = root["choices"] as? [[String: Any]],
-              let message = choices.first?["message"] as? [String: Any],
-              let content = messageText(from: message) else {
-            throw OpenRouterClientError.invalidResponse
+        let content: String
+        let finishReason: String?
+        switch purpose {
+        case .grading:
+            let body = try JSONSerialization.data(withJSONObject: payload)
+            let data = try await perform(url: chatURL, body: .data(body), timeout: timeoutInterval, purpose: .grading)
+            guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let choice = (root["choices"] as? [[String: Any]])?.first,
+                  let message = choice["message"] as? [String: Any],
+                  let text = messageText(from: message) else {
+                throw OpenRouterClientError.invalidResponse
+            }
+            content = text
+            finishReason = choice["finish_reason"] as? String
+        case .analysis:
+            payload["stream"] = true
+            let body = try JSONSerialization.data(withJSONObject: payload)
+            (content, finishReason) = try await streamCompletion(body: body, timeout: timeoutInterval)
+        }
+
+        if finishReason == "length" {
+            // The answer ran out of room, usually because reasoning used the budget.
+            // One retry with lighter reasoning and more room for the answer itself.
+            guard allowsTruncationRetry, purpose == .analysis else {
+                throw OpenRouterClientError.service("The AI's answer was cut off before it finished. Nothing was saved; try again, or choose another AI level in AI Setup.")
+            }
+            return try await structuredCompletion(
+                name: name,
+                system: system,
+                user: user,
+                schema: schema,
+                maxTokens: Int(Double(maxTokens) * 1.5),
+                reasoningEffort: lighterReasoning(than: reasoningEffort),
+                timeoutInterval: timeoutInterval,
+                modelID: modelID,
+                purpose: purpose,
+                allowsTruncationRetry: false
+            )
         }
         return try jsonData(from: content)
     }
@@ -780,6 +841,14 @@ final class OpenRouterClient: @unchecked Sendable {
         case "medium": return 8_000
         case "low": return 2_000
         default: return 0
+        }
+    }
+
+    private func lighterReasoning(than effort: String?) -> String? {
+        switch effort {
+        case "high": return "medium"
+        case "medium": return "low"
+        default: return effort
         }
     }
 
@@ -897,16 +966,19 @@ final class OpenRouterClient: @unchecked Sendable {
     ) async throws -> (url: URL, shouldRemove: Bool) {
         if url.pathExtension.lowercased() == "m3u8" { return (url, false) }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 180
+        request.timeoutInterval = 90
         var resumeData: Data?
+        let observer = DownloadProgressObserver { percent in
+            progress("Downloading the episode audio... \(percent)%")
+        }
         for attempt in 0..<3 {
             try Task.checkCancellation()
             do {
                 let (temporaryURL, response): (URL, URLResponse)
                 if let resumeData {
-                    (temporaryURL, response) = try await Self.audioDownloadSession.download(resumeFrom: resumeData)
+                    (temporaryURL, response) = try await Self.audioDownloadSession.download(resumeFrom: resumeData, delegate: observer)
                 } else {
-                    (temporaryURL, response) = try await Self.audioDownloadSession.download(for: request)
+                    (temporaryURL, response) = try await Self.audioDownloadSession.download(for: request, delegate: observer)
                 }
                 guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                     throw OpenRouterClientError.audioUnavailable
@@ -921,33 +993,58 @@ final class OpenRouterClient: @unchecked Sendable {
                 try FileManager.default.moveItem(at: temporaryURL, to: destination)
                 return (destination, true)
             } catch let error as URLError where attempt < 2 && error.isTransientAgoraFailure {
-                resumeData = error.userInfo["NSURLSessionDownloadTaskResumeData"] as? Data
+                resumeData = error.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
                 progress("Connection interrupted. Resuming the episode download...")
                 try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_500_000_000)
             } catch let error as URLError where attempt < 2 && resumeData != nil && error.code != .cancelled {
                 resumeData = nil
                 progress("Restarting the episode download after a connection interruption...")
                 try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_500_000_000)
+            } catch let error as URLError where error.code == .notConnectedToInternet {
+                throw OpenRouterClientError.service("You're offline. Connect to the internet, then try this episode again.")
             }
         }
         throw OpenRouterClientError.audioUnavailable
     }
 
-    private func exportSegment(asset: AVAsset, start: Double, duration: Double, outputURL: URL) async throws {
+    /// Small mono AAC for speech; falls back to Apple's standard export if the
+    /// source can't be decoded that way.
+    private func encodePart(sourceURL: URL, start: Double, duration: Double, outputURL: URL) async throws {
+        do {
+            try await AudioPartEncoder.encode(sourceURL: sourceURL, start: start, duration: duration, to: outputURL)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try? FileManager.default.removeItem(at: outputURL)
+            try await exportSegment(sourceURL: sourceURL, start: start, duration: duration, outputURL: outputURL)
+        }
+    }
+
+    private func exportSegment(sourceURL: URL, start: Double, duration: Double, outputURL: URL) async throws {
+        let asset = AVURLAsset(url: sourceURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
             throw OpenRouterClientError.audioUnavailable
         }
-        exporter.outputURL = outputURL
-        exporter.outputFileType = .m4a
         exporter.shouldOptimizeForNetworkUse = true
         exporter.timeRange = CMTimeRange(
             start: CMTime(seconds: start, preferredTimescale: 600),
             duration: CMTime(seconds: duration, preferredTimescale: 600)
         )
+        if #available(iOS 18.0, macOS 15.0, *) {
+            try await exporter.export(to: outputURL, as: .m4a)
+            return
+        }
+        try await legacyExport(exporter, to: outputURL)
+    }
+
+    @available(iOS, deprecated: 18.0, message: "Only used before iOS 18; newer systems use export(to:as:).")
+    private func legacyExport(_ exporter: AVAssetExportSession, to outputURL: URL) async throws {
+        exporter.outputURL = outputURL
+        exporter.outputFileType = .m4a
         let box = ExportSessionBox(exporter)
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                exporter.exportAsynchronously {
+                box.session.exportAsynchronously {
                     switch box.session.status {
                     case .completed:
                         continuation.resume()
@@ -963,38 +1060,53 @@ final class OpenRouterClient: @unchecked Sendable {
         }
     }
 
-    private func transcribeFile(at url: URL, format: String) async throws -> String {
-        let data = try Data(contentsOf: url, options: .mappedIfSafe)
-        let payload: [String: Any] = [
-            "model": "openai/whisper-large-v3",
-            "response_format": "verbose_json",
-            "timestamp_granularities": ["segment"],
-            "input_audio": ["data": data.base64EncodedString(), "format": format],
-        ]
-        var request = URLRequest(url: transcriptionURL)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(try apiKey())", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(AppLinks.home.absoluteString, forHTTPHeaderField: "HTTP-Referer")
-        request.setValue("Agora Interactive Podcast", forHTTPHeaderField: "X-OpenRouter-Title")
-        request.timeoutInterval = 180
-        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
-        let responseData = try await perform(request)
-        guard let object = try JSONSerialization.jsonObject(with: responseData) as? [String: Any],
-              let text = object["text"] as? String else {
+    private struct TranscribedPart {
+        let segments: [TimedTranscriptSegment]
+        /// The length of audio the provider says it processed, when it reports one.
+        let reportedDuration: Double?
+    }
+
+    private func transcribeFile(at url: URL, format: String) async throws -> TranscribedPart {
+        let bodyURL = try Self.writeTranscriptionBody(audioURL: url, format: format)
+        defer { try? FileManager.default.removeItem(at: bodyURL) }
+        let responseData = try await perform(url: transcriptionURL, body: .file(bodyURL), timeout: 180, purpose: .analysis)
+        guard let object = try JSONSerialization.jsonObject(with: responseData) as? [String: Any] else {
             throw OpenRouterClientError.invalidResponse
         }
-        guard let items = object["segments"] as? [[String: Any]], !items.isEmpty else {
+        let text = (object["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let reportedDuration = (object["duration"] as? NSNumber)?.doubleValue
+        let items = object["segments"] as? [[String: Any]] ?? []
+        if items.isEmpty, !text.isEmpty {
             throw OpenRouterClientError.service("The provider returned text without audio timestamps. Retry the episode to generate correctly timed questions.")
         }
         let segments = items.compactMap { item -> TimedTranscriptSegment? in
-            guard let start = item["start"] as? Double, let end = item["end"] as? Double,
-                  let words = item["text"] as? String, start.isFinite, end.isFinite, start >= 0, end > start,
-                  !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            guard let start = (item["start"] as? NSNumber)?.doubleValue,
+                  let end = (item["end"] as? NSNumber)?.doubleValue,
+                  let words = (item["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  start.isFinite, end.isFinite, start >= 0, end > start, !words.isEmpty else { return nil }
             return TimedTranscriptSegment(start: start, end: end, text: words)
         }
-        guard segments.count == items.count, !text.isEmpty else { throw OpenRouterClientError.invalidResponse }
-        return TranscriptTiming.annotate(segments)
+        return TranscribedPart(segments: segments, reportedDuration: reportedDuration)
+    }
+
+    /// Writes the JSON request body to disk in chunks, so a part is never held in
+    /// memory as raw bytes, base64 text and JSON at once.
+    private static func writeTranscriptionBody(audioURL: URL, format: String) throws -> URL {
+        let bodyURL = FileManager.default.temporaryDirectory.appendingPathComponent("agora-transcription-\(UUID().uuidString).json")
+        FileManager.default.createFile(atPath: bodyURL.path, contents: nil)
+        let output = try FileHandle(forWritingTo: bodyURL)
+        defer { try? output.close() }
+        let input = try FileHandle(forReadingFrom: audioURL)
+        defer { try? input.close() }
+        let prefix = #"{"model":"openai/whisper-large-v3","response_format":"verbose_json","timestamp_granularities":["segment"],"input_audio":{"format":"\#(format)","data":""#
+        try output.write(contentsOf: Data(prefix.utf8))
+        // A multiple of 3 bytes encodes to base64 without padding, so chunks concatenate cleanly.
+        let chunkSize = 3 * 64 * 1_024
+        while let chunk = try input.read(upToCount: chunkSize), !chunk.isEmpty {
+            try output.write(contentsOf: chunk.base64EncodedData())
+        }
+        try output.write(contentsOf: Data(#""}}"#.utf8))
+        return bodyURL
     }
 
     private func apiKey() throws -> String {
@@ -1003,49 +1115,230 @@ final class OpenRouterClient: @unchecked Sendable {
         return key
     }
 
-    private func perform(_ request: URLRequest) async throws -> Data {
-        for attempt in 0..<2 {
+    private func authorizedRequest(url: URL, key: String, timeout: TimeInterval) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(AppLinks.home.absoluteString, forHTTPHeaderField: "HTTP-Referer")
+        request.setValue("Agora Interactive Podcast", forHTTPHeaderField: "X-OpenRouter-Title")
+        request.timeoutInterval = timeout
+        return request
+    }
+
+    /// Sends a request with the saved key. Only failures that guarantee the request
+    /// was not processed are retried, so a slow answer is never paid for twice.
+    private func perform(url: URL, body: RequestBody, timeout: TimeInterval, purpose: RequestPurpose) async throws -> Data {
+        var key = try apiKey()
+        var hasReissuedKey = false
+        let maximumAttempts = purpose == .grading ? 1 : 4
+        let session = purpose == .grading ? Self.gradingSession : Self.analysisSession
+        var attempt = 0
+        while true {
             try Task.checkCancellation()
+            let request = authorizedRequest(url: url, key: key, timeout: timeout)
             let data: Data
             let response: URLResponse
             do {
-                (data, response) = try await Self.aiSession.data(for: request)
-            } catch let error as URLError where attempt == 0 && error.isTransientAgoraFailure {
-                try await Task.sleep(nanoseconds: 900_000_000)
+                switch body {
+                case .data(let bytes):
+                    (data, response) = try await session.upload(for: request, from: bytes)
+                case .file(let fileURL):
+                    (data, response) = try await session.upload(for: request, fromFile: fileURL)
+                }
+            } catch let error as URLError where attempt + 1 < maximumAttempts && AIRequestRetryPolicy.isConnectionSetupFailure(error) {
+                try await Self.pause(AIRequestRetryPolicy.delay(forAttempt: attempt, retryAfter: nil))
+                attempt += 1
                 continue
             }
             guard let http = response as? HTTPURLResponse else { throw OpenRouterClientError.invalidResponse }
-            if (200...299).contains(http.statusCode) {
-                return data
+            if (200...299).contains(http.statusCode) { return data }
+            switch try await failureDecision(
+                statusCode: http.statusCode,
+                data: data,
+                retryAfter: http.value(forHTTPHeaderField: "Retry-After"),
+                attempt: attempt,
+                maximumAttempts: maximumAttempts,
+                usedKey: key,
+                hasReissuedKey: hasReissuedKey
+            ) {
+            case .retry(let delay):
+                try await Self.pause(delay)
+                attempt += 1
+            case .retryWithKey(let newKey):
+                key = newKey
+                hasReissuedKey = true
             }
+        }
+    }
 
-            if attempt == 0, (http.statusCode == 429 || http.statusCode == 503) {
-                let retrySeconds = min(max(Double(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 1.5, 0.5), 8)
-                try await Task.sleep(nanoseconds: UInt64(retrySeconds * 1_000_000_000))
+    /// Streams a chat completion and returns its text and finish reason.
+    private func streamCompletion(body: Data, timeout: TimeInterval) async throws -> (String, String?) {
+        var key = try apiKey()
+        var hasReissuedKey = false
+        let maximumAttempts = 4
+        var attempt = 0
+        while true {
+            try Task.checkCancellation()
+            var request = authorizedRequest(url: chatURL, key: key, timeout: timeout)
+            request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+            request.httpBody = body
+            let bytes: URLSession.AsyncBytes
+            let response: URLResponse
+            do {
+                (bytes, response) = try await Self.analysisSession.bytes(for: request)
+            } catch let error as URLError where attempt + 1 < maximumAttempts && AIRequestRetryPolicy.isConnectionSetupFailure(error) {
+                try await Self.pause(AIRequestRetryPolicy.delay(forAttempt: attempt, retryAfter: nil))
+                attempt += 1
+                continue
+            }
+            guard let http = response as? HTTPURLResponse else { throw OpenRouterClientError.invalidResponse }
+            guard (200...299).contains(http.statusCode) else {
+                let data = try await Self.collect(bytes, limit: 1_000_000)
+                switch try await failureDecision(
+                    statusCode: http.statusCode,
+                    data: data,
+                    retryAfter: http.value(forHTTPHeaderField: "Retry-After"),
+                    attempt: attempt,
+                    maximumAttempts: maximumAttempts,
+                    usedKey: key,
+                    hasReissuedKey: hasReissuedKey
+                ) {
+                case .retry(let delay):
+                    try await Self.pause(delay)
+                    attempt += 1
+                case .retryWithKey(let newKey):
+                    key = newKey
+                    hasReissuedKey = true
+                }
                 continue
             }
 
-            let message = serviceErrorMessage(from: data)
-            if AIAccountStore.usesFreeCredits(),
-               AgoraFreeCredits.isSpentResponse(statusCode: http.statusCode, data: data) {
-                await MainActor.run {
-                    NotificationCenter.default.post(name: .agoraFreeCreditsUsedUp, object: nil)
+            // A provider that ignores streaming answers with ordinary JSON.
+            if http.mimeType?.lowercased().contains("json") == true {
+                let data = try await Self.collect(bytes, limit: 20_000_000)
+                guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let choice = (root["choices"] as? [[String: Any]])?.first,
+                      let message = choice["message"] as? [String: Any],
+                      let text = messageText(from: message) else {
+                    throw OpenRouterClientError.invalidResponse
                 }
-                throw OpenRouterClientError.freeCreditsUsedUp
+                return (text, choice["finish_reason"] as? String)
             }
-            if http.statusCode == 402 {
-                throw OpenRouterClientError.insufficientCredits
+
+            var accumulator = ChatCompletionStreamAccumulator()
+            for try await line in bytes.lines {
+                accumulator.consume(line: line)
+                if accumulator.isDone { break }
             }
-            if http.statusCode == 401 {
-                NotificationCenter.default.post(name: .aiConnectionInvalidated, object: nil)
-                throw OpenRouterClientError.authenticationExpired
+            if let payload = accumulator.errorPayload {
+                // The provider failed after generation began. It is not re-sent,
+                // because part of the work may already be billed.
+                let code = accumulator.errorCode ?? 502
+                if AIAccountStore.usesFreeCredits(), AgoraFreeCredits.isSpentResponse(statusCode: code, data: payload) {
+                    await Self.announceFreeCreditsUsedUp()
+                    throw OpenRouterClientError.freeCreditsUsedUp
+                }
+                if code == 402 { throw OpenRouterClientError.insufficientCredits }
+                Self.logProviderMessage(accumulator.errorMessage, status: code)
+                throw OpenRouterClientError.service(AIProviderErrorMessage.message(statusCode: code, providerMessage: accumulator.errorMessage))
             }
-            if http.statusCode == 403 {
-                throw OpenRouterClientError.service(message ?? "The connected AI account did not allow this request.")
+            if accumulator.finishReason == "error" {
+                throw OpenRouterClientError.service(AIProviderErrorMessage.message(statusCode: 502, providerMessage: nil))
             }
-            throw OpenRouterClientError.service(message ?? "The AI request failed (\(http.statusCode)).")
+            guard !accumulator.content.isEmpty else { throw OpenRouterClientError.invalidResponse }
+            return (accumulator.content, accumulator.finishReason)
         }
-        throw OpenRouterClientError.invalidResponse
+    }
+
+    /// Decides what a failed response means: wait and retry, retry with a reissued
+    /// free-credit key, or throw a plain-language error.
+    private func failureDecision(
+        statusCode: Int,
+        data: Data,
+        retryAfter: String?,
+        attempt: Int,
+        maximumAttempts: Int,
+        usedKey: String,
+        hasReissuedKey: Bool
+    ) async throws -> FailureDecision {
+        let canRetry = attempt + 1 < maximumAttempts
+        if canRetry, AIRequestRetryPolicy.retryableStatusCodes.contains(statusCode) {
+            return .retry(after: AIRequestRetryPolicy.delay(forAttempt: attempt, retryAfter: retryAfter))
+        }
+        let usesFreeCredits = AIAccountStore.usesFreeCredits()
+        if usesFreeCredits, AgoraFreeCredits.isSpentResponse(statusCode: statusCode, data: data) {
+            await Self.announceFreeCreditsUsedUp()
+            throw OpenRouterClientError.freeCreditsUsedUp
+        }
+        if statusCode == 402 {
+            if canRetry, Self.isMomentaryBudgetLimit(data) {
+                return .retry(after: AIRequestRetryPolicy.delay(forAttempt: attempt + 1, retryAfter: retryAfter))
+            }
+            throw OpenRouterClientError.insufficientCredits
+        }
+        if statusCode == 401 {
+            if usesFreeCredits, !hasReissuedKey {
+                switch await AIAccountStore.reissueFreeCreditsKey(replacing: usedKey) {
+                case .replaced(let newKey):
+                    return .retryWithKey(newKey)
+                case .ended:
+                    await Self.announceFreeCreditsUsedUp()
+                    throw OpenRouterClientError.freeCreditsUsedUp
+                case .unavailable:
+                    break
+                }
+            }
+            await Self.announceConnectionInvalidated(forKey: usedKey)
+            throw OpenRouterClientError.authenticationExpired
+        }
+        let message = serviceErrorMessage(from: data)
+        Self.logProviderMessage(message, status: statusCode)
+        throw OpenRouterClientError.service(AIProviderErrorMessage.message(statusCode: statusCode, providerMessage: message))
+    }
+
+    private static func isMomentaryBudgetLimit(_ data: Data) -> Bool {
+        let error = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? [String: Any]
+        return ((error?["metadata"] as? [String: Any])?["reason"] as? String) == "in_flight_budget_exhausted"
+    }
+
+    private static func announceFreeCreditsUsedUp() async {
+        await MainActor.run {
+            NotificationCenter.default.post(name: .agoraFreeCreditsUsedUp, object: nil)
+        }
+    }
+
+    /// Disconnects only when the rejected key is still the saved one, so a late
+    /// failure from an old key can never remove a key the listener just connected.
+    private static func announceConnectionInvalidated(forKey usedKey: String) async {
+        guard AIAccountStore.apiKey() == usedKey else { return }
+        let fingerprint = AIAccountStore.keyFingerprint(usedKey)
+        await MainActor.run {
+            NotificationCenter.default.post(
+                name: .aiConnectionInvalidated,
+                object: nil,
+                userInfo: [AIAccountStore.keyFingerprintUserInfoKey: fingerprint]
+            )
+        }
+    }
+
+    private static func logProviderMessage(_ message: String?, status: Int) {
+        #if DEBUG
+        print("[OpenRouter] Request failed (\(status)): \(message ?? "no message")")
+        #endif
+    }
+
+    private static func pause(_ seconds: TimeInterval) async throws {
+        try await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+    }
+
+    private static func collect(_ bytes: URLSession.AsyncBytes, limit: Int) async throws -> Data {
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count >= limit { break }
+        }
+        return data
     }
 
     private func serviceErrorMessage(from data: Data) -> String? {
@@ -1078,6 +1371,37 @@ final class OpenRouterClient: @unchecked Sendable {
     }
 }
 
+/// Reports a download's progress as whole percentages.
+private final class DownloadProgressObserver: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private let report: @Sendable (Int) -> Void
+    private let lock = NSLock()
+    private var observations: [NSKeyValueObservation] = []
+    private var lastPercent = -1
+
+    init(report: @escaping @Sendable (Int) -> Void) {
+        self.report = report
+    }
+
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        let observation = task.progress.observe(\.fractionCompleted, options: [.new]) { [weak self] progress, _ in
+            self?.publish(progress.fractionCompleted)
+        }
+        lock.lock()
+        observations.append(observation)
+        lock.unlock()
+    }
+
+    private func publish(_ fraction: Double) {
+        guard fraction.isFinite, fraction > 0 else { return }
+        let percent = min(100, Int(fraction * 100))
+        lock.lock()
+        let changed = percent != lastPercent
+        lastPercent = percent
+        lock.unlock()
+        if changed { report(percent) }
+    }
+}
+
 private extension URLError {
     var isTransientAgoraFailure: Bool {
         switch code {
@@ -1086,5 +1410,36 @@ private extension URLError {
         default:
             return false
         }
+    }
+}
+
+/// Finished transcription parts for one episode, kept in Caches so retrying a
+/// failed import doesn't pay to transcribe the same audio again.
+private final class TranscriptionPartCache: Sendable {
+    private let directory: URL?
+
+    init(audioURL: URL, duration: Double, partCount: Int) {
+        let identity = "\(audioURL.absoluteString)|\(Int(duration.rounded()))|\(partCount)"
+        let digest = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+        directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("agora-transcription-parts", isDirectory: true)
+            .appendingPathComponent(String(digest.prefix(32)), isDirectory: true)
+    }
+
+    /// A cached part, including an empty final part that held no speech.
+    func text(forPart index: Int) -> String? {
+        guard let url = directory?.appendingPathComponent("\(index).txt") else { return nil }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+
+    func store(_ text: String, forPart index: Int) {
+        guard let directory else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? Data(text.utf8).write(to: directory.appendingPathComponent("\(index).txt"), options: .atomic)
+    }
+
+    func removeAll() {
+        guard let directory else { return }
+        try? FileManager.default.removeItem(at: directory)
     }
 }

@@ -86,6 +86,12 @@ enum PodcastImportError: LocalizedError {
     case episodeNotFound
     case invalidResponse
     case transcriptUnavailable
+    case offline
+    case slowConnection
+    case privateFeed
+    case linkNotFound
+    case feedTooLarge
+    case serviceBusy
 
     var errorDescription: String? {
         switch self {
@@ -98,9 +104,21 @@ enum PodcastImportError: LocalizedError {
         case .episodeNotFound:
             return "No playable episode was found in this podcast feed."
         case .invalidResponse:
-            return "The podcast service returned an invalid response."
+            return "The podcast service didn't respond as expected. Try again, or paste a different link for the show."
         case .transcriptUnavailable:
             return "The published transcript could not be downloaded."
+        case .offline:
+            return "You're offline. Connect to the internet, then try again."
+        case .slowConnection:
+            return "The podcast service took too long to respond. Check your connection, then try again."
+        case .privateFeed:
+            return "This is a private or subscriber-only feed, so Agora can't open it. Try the show's public link."
+        case .linkNotFound:
+            return "That podcast link no longer works. Check the link, or search for the show instead."
+        case .feedTooLarge:
+            return "This podcast's feed is too large to open on this device."
+        case .serviceBusy:
+            return "The podcast service is busy right now. Try again in a minute."
         }
     }
 }
@@ -126,11 +144,13 @@ struct PodcastCatalogEpisode: Identifiable, Hashable {
 }
 
 struct PodcastImportService {
+    /// Searches and feed lookups are interactive, so they fail fast when offline
+    /// instead of waiting minutes for a connection.
     private static let networkSession: URLSession = {
         let configuration = URLSessionConfiguration.default
-        configuration.waitsForConnectivity = true
-        configuration.timeoutIntervalForRequest = 45
-        configuration.timeoutIntervalForResource = 180
+        configuration.waitsForConnectivity = false
+        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 60
         return URLSession(configuration: configuration)
     }()
 
@@ -187,22 +207,27 @@ struct PodcastImportService {
         )
     }
 
+    /// Reads the served file's real length, giving up after eight seconds. Stopping
+    /// the asset's loading is what makes the limit real; cancelling the task alone
+    /// would still wait for the network.
     private func measuredAudioDuration(for audioURL: URL) async -> Double? {
-        await withTaskGroup(of: Double?.self) { group in
+        let asset = LoadingAsset(AVURLAsset(
+            url: audioURL,
+            options: [AVURLAssetPreferPreciseDurationAndTimingKey: false]
+        ))
+        return await withTaskGroup(of: Double?.self) { group in
             group.addTask {
-                let asset = AVURLAsset(
-                    url: audioURL,
-                    options: [AVURLAssetPreferPreciseDurationAndTimingKey: false]
-                )
-                guard let durationTime = try? await asset.load(.duration) else { return nil }
+                guard let durationTime = try? await asset.value.load(.duration) else { return nil }
                 return durationTime.seconds
             }
             group.addTask {
                 try? await Task.sleep(nanoseconds: 8_000_000_000)
+                asset.value.cancelLoading()
                 return nil
             }
             let duration = await group.next() ?? nil
             group.cancelAll()
+            asset.value.cancelLoading()
             return duration
         }
     }
@@ -211,23 +236,35 @@ struct PodcastImportService {
         let data = try await downloadData(
             from: source.url,
             maximumBytes: 25_000_000,
-            acceptedTypes: ["text/", "application/json", "application/octet-stream"]
+            acceptedTypes: ["text/", "application/json", "application/x-subrip", "application/octet-stream"]
         ).data
-        let raw = String(data: data, encoding: .utf8) ?? ""
-        let type = source.type?.lowercased() ?? ""
+        var raw = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+        if raw.hasPrefix("\u{FEFF}") { raw.removeFirst() }
+        let rank = PublishedTranscriptFormat.rank(type: source.type, url: source.url)
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if type.contains("json") {
+        // Timed formats keep the publisher's audio timing, so questions can be
+        // scheduled after their passages without transcribing the audio again.
+        if rank == 0 || trimmed.hasPrefix("{") || trimmed.hasPrefix("[") {
+            let timed = PublishedTranscriptFormat.timedSegments(fromJSON: data)
+            if wordCount(timed.map(\.text).joined(separator: " ")) >= 20 {
+                return TranscriptTiming.annotate(timed)
+            }
             if let transcript = decodeTranscriptJSON(data), wordCount(transcript) >= 20 {
                 return normalizeWhitespace(transcript)
             }
         }
-        if type.contains("html") {
-            let transcript = cleanHTML(raw)
+        if rank == 1 || rank == 2 || trimmed.hasPrefix("WEBVTT") || raw.contains(" --> ") {
+            let timed = PublishedTranscriptFormat.timedSegments(fromCaptions: raw)
+            if wordCount(timed.map(\.text).joined(separator: " ")) >= 20 {
+                return TranscriptTiming.annotate(timed)
+            }
+            let transcript = cleanCaptions(raw)
             guard wordCount(transcript) >= 20 else { throw PodcastImportError.transcriptUnavailable }
             return transcript
         }
-        if type.contains("vtt") || type.contains("srt") || raw.hasPrefix("WEBVTT") || raw.contains(" --> ") {
-            let transcript = cleanCaptions(raw)
+        if rank == 3 || trimmed.lowercased().hasPrefix("<!doctype html") || trimmed.lowercased().hasPrefix("<html") {
+            let transcript = cleanHTML(raw)
             guard wordCount(transcript) >= 20 else { throw PodcastImportError.transcriptUnavailable }
             return transcript
         }
@@ -253,11 +290,7 @@ struct PodcastImportService {
     }
 
     private func importFeed(_ feedURL: URL, matching metadata: AppleEpisodeMetadata?) async throws -> PodcastImportResult {
-        let response = try await downloadData(
-            from: feedURL,
-            maximumBytes: 15_000_000,
-            acceptedTypes: ["application/rss+xml", "application/xml", "text/xml", "text/plain", "application/octet-stream"]
-        )
+        let response = try await downloadFeed(feedURL)
         let items: [RSSImportItem]
         let parser = RSSImportParser()
         do {
@@ -288,7 +321,7 @@ struct PodcastImportService {
             feedURL: response.finalURL,
             episodeGUID: item.guid,
             publisherSummary: summary,
-            transcriptSource: item.transcriptURL.map { PodcastTranscriptSource(url: $0, type: item.transcriptType) },
+            transcriptSource: item.bestTranscript,
             durationSeconds: parseDuration(item.duration),
             artworkURL: item.imageURL ?? parser.channelImageURL
         )
@@ -581,13 +614,26 @@ struct PodcastImportService {
         }
     }
 
+    /// Feeds are shared between browsing a show and importing one of its episodes,
+    /// so picking an episode doesn't download and parse the same feed twice.
+    private func downloadFeed(_ feedURL: URL) async throws -> (data: Data, finalURL: URL) {
+        if let cached = await FeedCache.shared.value(for: feedURL) { return cached }
+        let response = try await downloadData(
+            from: feedURL,
+            maximumBytes: 15_000_000,
+            acceptedTypes: ["application/rss+xml", "application/xml", "text/xml", "text/plain", "application/octet-stream"]
+        )
+        await FeedCache.shared.store(response, for: feedURL)
+        return response
+    }
+
     private func downloadData(
         from url: URL,
         maximumBytes: Int,
         acceptedTypes: [String]
     ) async throws -> (data: Data, finalURL: URL) {
         var request = URLRequest(url: url)
-        request.timeoutInterval = 45
+        request.timeoutInterval = 20
         request.setValue(acceptedTypes.joined(separator: ", "), forHTTPHeaderField: "Accept")
 
         for attempt in 0..<3 {
@@ -601,23 +647,40 @@ struct PodcastImportService {
                     try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_500_000_000)
                     continue
                 }
-                guard (200...299).contains(http.statusCode),
-                      data.count <= maximumBytes,
-                      let finalURL = http.url else {
-                    throw PodcastImportError.invalidResponse
+                switch http.statusCode {
+                case 200...299: break
+                case 401, 402, 403: throw PodcastImportError.privateFeed
+                case 404, 410: throw PodcastImportError.linkNotFound
+                case 429, 500...599: throw PodcastImportError.serviceBusy
+                default: throw PodcastImportError.invalidResponse
                 }
+                guard data.count <= maximumBytes else { throw PodcastImportError.feedTooLarge }
+                guard let finalURL = http.url else { throw PodcastImportError.invalidResponse }
                 return (data, finalURL)
-            } catch let error as URLError where attempt < 2 && Self.isTransient(error) {
-                try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_500_000_000)
+            } catch let error as URLError {
+                switch error.code {
+                case .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff:
+                    throw PodcastImportError.offline
+                case .cancelled:
+                    throw CancellationError()
+                default:
+                    break
+                }
+                if attempt < 2, Self.isTransient(error) {
+                    try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_500_000_000)
+                    continue
+                }
+                if error.code == .timedOut { throw PodcastImportError.slowConnection }
+                if Self.isTransient(error) { throw PodcastImportError.serviceBusy }
+                throw error
             }
         }
-        throw PodcastImportError.invalidResponse
+        throw PodcastImportError.serviceBusy
     }
 
     private static func isTransient(_ error: URLError) -> Bool {
         switch error.code {
-        case .timedOut, .networkConnectionLost, .notConnectedToInternet,
-             .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
+        case .timedOut, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
             return true
         default:
             return false
@@ -803,10 +866,18 @@ private struct RSSImportItem {
     var summary: String?
     var contentEncoded: String?
     var audioURL: URL?
-    var transcriptURL: URL?
-    var transcriptType: String?
+    var transcripts: [PodcastTranscriptSource] = []
     var duration: String?
     var imageURL: URL?
+
+    /// Timed formats first (JSON, then WebVTT, then SRT), then readable text.
+    var bestTranscript: PodcastTranscriptSource? {
+        transcripts.enumerated().min { left, right in
+            let leftRank = PublishedTranscriptFormat.rank(type: left.element.type, url: left.element.url)
+            let rightRank = PublishedTranscriptFormat.rank(type: right.element.type, url: right.element.url)
+            return leftRank == rightRank ? left.offset < right.offset : leftRank < rightRank
+        }?.element
+    }
 }
 
 private final class RSSImportParser: NSObject, XMLParserDelegate {
@@ -815,11 +886,18 @@ private final class RSSImportParser: NSObject, XMLParserDelegate {
     private var currentText = ""
     /// The publisher's show-level artwork, used when an episode has no artwork of its own.
     private(set) var channelImageURL: URL?
+    /// Browsing stops after the newest episodes; importing reads the whole feed.
+    private let maximumItems: Int?
+    private var reachedLimit = false
+
+    init(maximumItems: Int? = nil) {
+        self.maximumItems = maximumItems
+    }
 
     func parse(data: Data) throws -> [RSSImportItem] {
         let parser = XMLParser(data: data)
         parser.delegate = self
-        guard parser.parse() else {
+        guard parser.parse() || reachedLimit else {
             throw parser.parserError ?? PodcastImportError.unsupportedLink
         }
         return items
@@ -847,11 +925,9 @@ private final class RSSImportParser: NSObject, XMLParserDelegate {
         if elementName == "enclosure", let value = attributeDict["url"], let url = secureURL(from: value) {
             currentItem?.audioURL = url
         }
-        if elementName == "podcast:transcript" || elementName == "transcript" {
-            if let value = attributeDict["url"], let url = secureURL(from: value) {
-                currentItem?.transcriptURL = url
-            }
-            currentItem?.transcriptType = attributeDict["type"]
+        if elementName == "podcast:transcript" || elementName == "transcript",
+           let value = attributeDict["url"], let url = secureURL(from: value) {
+            currentItem?.transcripts.append(PodcastTranscriptSource(url: url, type: attributeDict["type"]))
         }
     }
 
@@ -882,6 +958,10 @@ private final class RSSImportParser: NSObject, XMLParserDelegate {
         case "item":
             if let currentItem { items.append(currentItem) }
             currentItem = nil
+            if let maximumItems, items.count >= maximumItems {
+                reachedLimit = true
+                parser.abortParsing()
+            }
         default: break
         }
         currentText = ""
@@ -917,24 +997,17 @@ extension PodcastImportService {
                 id: id,
                 title: name,
                 author: author,
-                artworkURL: (item.artworkUrl600 ?? item.artworkUrl100).flatMap { secureURL(from: $0) },
+                artworkURL: thumbnailArtwork(item).flatMap { secureURL(from: $0) },
                 feedURL: item.feedUrl.flatMap { secureURL(from: $0) }
             )
         }
     }
 
     func episodes(inFeed feedURL: URL) async throws -> [PodcastCatalogEpisode] {
-        let response = try await downloadData(
-            from: feedURL,
-            maximumBytes: 15_000_000,
-            acceptedTypes: [
-                "application/rss+xml", "application/xml", "text/xml",
-                "text/plain", "application/octet-stream",
-            ]
-        )
+        let response = try await downloadFeed(feedURL)
         let items: [RSSImportItem]
         do {
-            items = try RSSImportParser().parse(data: response.data)
+            items = try RSSImportParser(maximumItems: 200).parse(data: response.data)
         } catch {
             throw PodcastImportError.unsupportedLink
         }
@@ -962,24 +1035,72 @@ extension PodcastImportService {
         return await ensuringReliableDuration(try await importFeed(feedURL, matching: metadata))
     }
 
+    /// Search rows show 56-point thumbnails, so a 200-pixel image is plenty;
+    /// Apple's artwork URLs encode their size and can be asked for any of them.
+    private func thumbnailArtwork(_ item: AppleLookupItem) -> String? {
+        if let small = item.artworkUrl100 {
+            return small.replacingOccurrences(of: "100x100", with: "200x200")
+        }
+        return item.artworkUrl600
+    }
+
     private func parsePublishedDate(_ value: String?) -> Date? {
         guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
             return nil
         }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        // Feeds in the wild use both numeric offsets and named zones ("PST").
-        let formats = [
-            "EEE, dd MMM yyyy HH:mm:ss Z",
-            "EEE, dd MMM yyyy HH:mm Z",
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "EEE, dd MMM yyyy HH:mm zzz",
-            "dd MMM yyyy HH:mm:ss Z",
-        ]
-        for format in formats {
-            formatter.dateFormat = format
+        for formatter in FeedDateParsing.formatters {
             if let date = formatter.date(from: value) { return date }
         }
-        return ISO8601DateFormatter().date(from: value)
+        return FeedDateParsing.iso8601.date(from: value)
     }
+}
+
+/// Date formatters are costly to create, so feed dates reuse one set.
+/// DateFormatter is thread-safe for parsing on iOS 7 and later.
+private enum FeedDateParsing {
+    // Feeds in the wild use both numeric offsets and named zones ("PST").
+    static let formatters: [DateFormatter] = [
+        "EEE, dd MMM yyyy HH:mm:ss Z",
+        "EEE, dd MMM yyyy HH:mm Z",
+        "EEE, dd MMM yyyy HH:mm:ss zzz",
+        "EEE, dd MMM yyyy HH:mm zzz",
+        "dd MMM yyyy HH:mm:ss Z",
+    ].map { format in
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = format
+        return formatter
+    }
+    nonisolated(unsafe) static let iso8601 = ISO8601DateFormatter()
+}
+
+/// Recently downloaded feeds, kept for ten minutes and capped in size.
+private actor FeedCache {
+    static let shared = FeedCache()
+    private var entries: [URL: (response: (data: Data, finalURL: URL), storedAt: Date)] = [:]
+    private let lifetime: TimeInterval = 600
+    private let maximumBytes = 40_000_000
+
+    func value(for url: URL) -> (data: Data, finalURL: URL)? {
+        guard let entry = entries[url] else { return nil }
+        guard Date().timeIntervalSince(entry.storedAt) < lifetime else {
+            entries[url] = nil
+            return nil
+        }
+        return entry.response
+    }
+
+    func store(_ response: (data: Data, finalURL: URL), for url: URL) {
+        entries[url] = (response, Date())
+        while entries.values.reduce(0, { $0 + $1.response.data.count }) > maximumBytes,
+              let oldest = entries.min(by: { $0.value.storedAt < $1.value.storedAt })?.key {
+            entries[oldest] = nil
+        }
+    }
+}
+
+/// Lets the duration probe stop an asset's loading from its timeout task.
+private final class LoadingAsset: @unchecked Sendable {
+    let value: AVURLAsset
+    init(_ value: AVURLAsset) { self.value = value }
 }

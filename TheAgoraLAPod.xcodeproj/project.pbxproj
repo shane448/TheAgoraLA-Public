@@ -35,6 +35,9 @@
 		B202C0017A1E4A8B9C0D1E03 /* OpenRouterClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B202C0017A1E4A8B9C0D1E13 /* OpenRouterClient.swift */; };
 		C30100000000000000000001 /* AppLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30100000000000000000011 /* AppLinks.swift */; };
 		C30100000000000000000002 /* AgoraFreeCredits.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30100000000000000000012 /* AgoraFreeCredits.swift */; };
+		C40100000000000000000001 /* TranscriptFormats.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40100000000000000000011 /* TranscriptFormats.swift */; };
+		C40100000000000000000002 /* AIRequestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40100000000000000000012 /* AIRequestSupport.swift */; };
+		C40100000000000000000003 /* AudioPartEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40100000000000000000013 /* AudioPartEncoder.swift */; };
 		D40100000000000000000001 /* PodcastBacklogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40100000000000000000011 /* PodcastBacklogView.swift */; };
 		D40100000000000000000099 /* PodcastSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40100000000000000000098 /* PodcastSearchView.swift */; };
 		F07C4CB318F74C69AC4B7489 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F429C6E820141EDA4E468C5 /* PlayerView.swift */; };
@@ -75,6 +78,9 @@
 		BBF31C3CA5C24E4997ECBC63 /* AudioPlayerManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlayerManager.swift; sourceTree = "<group>"; };
 		C30100000000000000000011 /* AppLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLinks.swift; sourceTree = "<group>"; };
 		C30100000000000000000012 /* AgoraFreeCredits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgoraFreeCredits.swift; sourceTree = "<group>"; };
+		C40100000000000000000011 /* TranscriptFormats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptFormats.swift; sourceTree = "<group>"; };
+		C40100000000000000000012 /* AIRequestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIRequestSupport.swift; sourceTree = "<group>"; };
+		C40100000000000000000013 /* AudioPartEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPartEncoder.swift; sourceTree = "<group>"; };
 		D7A73052939B46278D556316 /* AgoraTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgoraTheme.swift; sourceTree = "<group>"; };
 		D9E03FC50B034441855325F7 /* EpisodeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeStore.swift; sourceTree = "<group>"; };
 		D40100000000000000000011 /* PodcastBacklogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastBacklogView.swift; sourceTree = "<group>"; };
@@ -134,6 +140,9 @@
 				66088B3AA6FE4E9D89481445 /* AIService.swift */,
 				C30100000000000000000011 /* AppLinks.swift */,
 				C30100000000000000000012 /* AgoraFreeCredits.swift */,
+				C40100000000000000000011 /* TranscriptFormats.swift */,
+				C40100000000000000000012 /* AIRequestSupport.swift */,
+				C40100000000000000000013 /* AudioPartEncoder.swift */,
 				388DCC0A208C439DB2BAA022 /* AgoraComponents.swift */,
 				D7A73052939B46278D556316 /* AgoraTheme.swift */,
 				BBF31C3CA5C24E4997ECBC63 /* AudioPlayerManager.swift */,
@@ -250,6 +259,9 @@
 				A203DAD3BD27422E91B5F212 /* AIService.swift in Sources */,
 				C30100000000000000000001 /* AppLinks.swift in Sources */,
 				C30100000000000000000002 /* AgoraFreeCredits.swift in Sources */,
+				C40100000000000000000001 /* TranscriptFormats.swift in Sources */,
+				C40100000000000000000002 /* AIRequestSupport.swift in Sources */,
+				C40100000000000000000003 /* AudioPartEncoder.swift in Sources */,
 				5E02C622FEC140AA8FDF3478 /* AgoraComponents.swift in Sources */,
 				131DBE4BBAAD433D97BA87D5 /* AgoraTheme.swift in Sources */,
 				4E0B39AA7370450EB15A59A9 /* AudioPlayerManager.swift in Sources */,

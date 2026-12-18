@@ -26,15 +26,18 @@ enum AIServiceError: LocalizedError {
     case transcriptTooShort
     case invalidResponse
     case noQualityPrompts
+    case transcriptNeedsAudio
 
     var errorDescription: String? {
         switch self {
         case .transcriptTooShort:
             return "The transcript is too short to create reliable questions."
         case .invalidResponse:
-            return "The AI service returned an invalid response."
+            return "The AI's answer couldn't be read. Nothing was saved; please try again."
         case .noQualityPrompts:
             return "The AI could not produce questions that passed the transcript-grounding checks."
+        case .transcriptNeedsAudio:
+            return "This transcript has no audio timing, so questions can't be placed after the passages they ask about. Import the episode's audio so Agora can time them."
         }
     }
 }
@@ -233,14 +236,15 @@ private struct FastEpisodeAnalysisEnvelope: Decodable {
     }
 }
 
-protocol AnswerEvaluating {
+protocol AnswerEvaluating: Sendable {
     func evaluateAnswer(
         question: String, expectedAnswer: String, userAnswer: String,
         transcript: String?, progressSeconds: Double?, analysisDepth: AnswerAnalysisDepth
     ) async -> AIResult
 }
 
-final class AIService: AnswerEvaluating {
+/// Stateless apart from its client, so it can be shared across tasks.
+final class AIService: AnswerEvaluating, Sendable {
     private let personalAI = OpenRouterClient()
 
     func evaluateAnswer(
@@ -329,7 +333,7 @@ final class AIService: AnswerEvaluating {
             duration: duration
         )
         let candidates = try await fetchPromptCandidates(
-            transcript: trimmedTranscript,
+            evidence: EvidenceContext(transcript: trimmedTranscript),
             duration: duration,
             count: min(20, max(8, requestedCount * 2)),
             learningPlan: learningPlan
@@ -386,6 +390,10 @@ final class AIService: AnswerEvaluating {
             let transcription = try await personalAI.transcribe(audioURL: audioURL, progress: progress)
             resolvedTranscript = transcription.transcript
             transcriptionDuration = transcription.duration
+        } else if let completeTranscript,
+                  TranscriptTiming.segments(in: completeTranscript).isEmpty,
+                  PodcastPromptPolicy.transcriptAppearsComplete(completeTranscript, duration: audioDuration) {
+            throw AIServiceError.transcriptNeedsAudio
         } else {
             throw AIServiceError.transcriptTooShort
         }
@@ -441,8 +449,9 @@ final class AIService: AnswerEvaluating {
         let recommendedCount = automaticPromptCount(learningPlan: learningPlan, duration: duration)
         let requestedCount = desiredCount.map { max(3, min(12, $0)) } ?? recommendedCount
         progress("Verifying evidence and selecting the strongest questions...")
+        let evidence = EvidenceContext(transcript: resolvedTranscript)
         var validated = editorial.prompts.compactMap {
-            validate($0, transcript: resolvedTranscript, duration: duration)
+            validate($0, evidence: evidence, duration: duration)
         }
         var promptValues = selectBestCandidates(
             validated,
@@ -451,21 +460,32 @@ final class AIService: AnswerEvaluating {
         )
         if promptValues.count < requestedCount || !PodcastPromptPolicy.hasAdequateCoverage(promptValues, duration: duration) {
             progress("Strengthening coverage across the complete episode...")
-            if let supplemental = try? await fetchPromptCandidates(
-                transcript: resolvedTranscript,
-                duration: duration,
-                count: min(20, max(12, requestedCount * 2)),
-                learningPlan: learningPlan
-            ) {
+            do {
+                let supplemental = try await fetchPromptCandidates(
+                    evidence: evidence,
+                    duration: duration,
+                    count: min(20, max(12, requestedCount * 2)),
+                    learningPlan: learningPlan
+                )
                 validated.append(contentsOf: supplemental)
                 promptValues = selectBestCandidates(
                     validated,
                     desiredCount: requestedCount,
                     duration: duration
                 )
+            } catch {
+                // Account problems and cancellation must reach the listener; any other
+                // failure of this optional pass keeps the questions already verified.
+                try Self.rethrowIfAccountOrCancellation(error)
             }
         }
-        guard promptValues.count == requestedCount,
+        // A manual count is a promise; in automatic mode the model's recommendation is
+        // a ceiling, and the length-based minimum is the requirement.
+        let isAutomatic = desiredCount == nil
+        let hasEnoughPrompts = isAutomatic
+            ? promptValues.count >= min(automaticMinimum, requestedCount)
+            : promptValues.count == requestedCount
+        guard hasEnoughPrompts,
               PodcastPromptPolicy.hasAdequateCoverage(promptValues, duration: duration) else {
             throw AIServiceError.noQualityPrompts
         }
@@ -476,7 +496,7 @@ final class AIService: AnswerEvaluating {
             duration: duration,
             summary: summaryValue,
             prompts: promptValues.sorted { $0.timestampSeconds < $1.timestampSeconds },
-            recommendedPromptCount: recommendedCount,
+            recommendedPromptCount: isAutomatic ? promptValues.count : recommendedCount,
             contentDepthLabel: learningPlan.depthLabel
         )
     }
@@ -486,17 +506,43 @@ final class AIService: AnswerEvaluating {
         duration: Double,
         desiredCount: Int?
     ) async throws -> EpisodeAnalysisResult {
-        async let summaryTask = personalAI.summarize(transcript: transcript)
-        let learningPlan = try await personalAI.analyzeLearningPlan(transcript: transcript, duration: duration)
+        let client = personalAI
+        // Free models are tightly rate limited, so their requests run one at a time.
+        let runsConcurrently = !AIAccountStore.selectedModelID().hasSuffix(":free")
+        let summaryTask: Task<String, Error>? = runsConcurrently
+            ? Task { try await client.summarize(transcript: transcript) }
+            : nil
+        let learningPlan: EpisodeLearningPlan
+        do {
+            learningPlan = try await client.analyzeLearningPlan(transcript: transcript, duration: duration)
+        } catch {
+            summaryTask?.cancel()
+            throw error
+        }
         let recommendedCount = automaticPromptCount(learningPlan: learningPlan, duration: duration)
         let requestedCount = desiredCount.map { max(3, min(12, $0)) } ?? recommendedCount
-        async let promptsTask = generatePersonalPrompts(
-            transcript: transcript,
-            duration: duration,
-            requestedCount: requestedCount,
-            learningPlan: learningPlan
-        )
-        let (summary, prompts) = try await (summaryTask, promptsTask)
+        let prompts: [Prompt]
+        do {
+            prompts = try await generatePersonalPrompts(
+                transcript: transcript,
+                duration: duration,
+                requestedCount: requestedCount,
+                learningPlan: learningPlan
+            )
+        } catch {
+            summaryTask?.cancel()
+            throw error
+        }
+        let summary: String
+        if let summaryTask {
+            summary = try await withTaskCancellationHandler {
+                try await summaryTask.value
+            } onCancel: {
+                summaryTask.cancel()
+            }
+        } else {
+            summary = try await client.summarize(transcript: transcript)
+        }
         return EpisodeAnalysisResult(
             transcript: transcript,
             duration: duration,
@@ -513,14 +559,41 @@ final class AIService: AnswerEvaluating {
         let priorityID: String?
     }
 
+    /// The transcript prepared once per analysis for grounding checks.
+    private struct EvidenceContext {
+        let transcript: String
+        let normalizedPlainText: String
+        let index: TranscriptEvidenceIndex
+
+        init(transcript: String) {
+            self.transcript = transcript
+            normalizedPlainText = AIService.normalizedText(TranscriptTiming.plainText(transcript))
+            index = TranscriptEvidenceIndex(transcript: transcript)
+        }
+    }
+
+    private static func rethrowIfAccountOrCancellation(_ error: Error) throws {
+        if error is CancellationError || Task.isCancelled { throw CancellationError() }
+        if let urlError = error as? URLError, urlError.code == .cancelled { throw CancellationError() }
+        if error is AIAccountError { throw error }
+        if let providerError = error as? OpenRouterClientError {
+            switch providerError {
+            case .notConnected, .insufficientCredits, .freeCreditsUsedUp, .authenticationExpired:
+                throw providerError
+            case .service, .invalidResponse, .audioUnavailable, .audioTooLarge:
+                return
+            }
+        }
+    }
+
     private func fetchPromptCandidates(
-        transcript: String,
+        evidence: EvidenceContext,
         duration: Double,
         count: Int,
         learningPlan: EpisodeLearningPlan
     ) async throws -> [ValidatedCandidate] {
         let data = try await personalAI.generatePromptData(
-            transcript: transcript,
+            transcript: evidence.transcript,
             duration: duration,
             candidateCount: count,
             learningPlan: learningPlan
@@ -528,7 +601,7 @@ final class AIService: AnswerEvaluating {
         let generated = decodeGeneratedPrompts(from: data)
         guard !generated.isEmpty else { throw AIServiceError.invalidResponse }
         return generated.compactMap {
-            validate($0, transcript: transcript, duration: duration)
+            validate($0, evidence: evidence, duration: duration)
         }
     }
 
@@ -539,7 +612,7 @@ final class AIService: AnswerEvaluating {
         learningPlan: EpisodeLearningPlan
     ) async throws -> [Prompt] {
         let candidates = try await fetchPromptCandidates(
-            transcript: transcript,
+            evidence: EvidenceContext(transcript: transcript),
             duration: duration,
             count: min(20, max(8, requestedCount * 2)),
             learningPlan: learningPlan
@@ -555,7 +628,7 @@ final class AIService: AnswerEvaluating {
 
     private func validate(
         _ generated: GeneratedPrompt,
-        transcript: String,
+        evidence context: EvidenceContext,
         duration: Double
     ) -> ValidatedCandidate? {
         guard generated.passesQualityGates == true else { return nil }
@@ -571,10 +644,9 @@ final class AIService: AnswerEvaluating {
         guard !isStockQuestion(question), wordCount(question) >= 7, wordCount(question) <= 36 else { return nil }
         guard wordCount(answer) >= 10, wordCount(answer) <= 110 else { return nil }
 
-        let transcriptKey = normalizedText(TranscriptTiming.plainText(transcript))
         let validEvidence = generated.evidence.filter { evidence in
             let key = normalizedText(evidence.quote)
-            return key.count >= 20 && transcriptKey.contains(key)
+            return key.count >= 20 && context.normalizedPlainText.contains(key)
         }
         let evidenceQuotes = validEvidence
             .map(\.quote)
@@ -597,7 +669,7 @@ final class AIService: AnswerEvaluating {
         guard let timestamp = promptTimestamp(
             generatedTime: generated.time,
             evidence: validEvidence,
-            normalizedTranscript: transcript,
+            index: context.index,
             duration: duration
         ) else { return nil }
         let combinedScore = ((scores?.overall ?? 0) * 0.30)
@@ -624,12 +696,10 @@ final class AIService: AnswerEvaluating {
     private func promptTimestamp(
         generatedTime: Double?,
         evidence: [GeneratedPrompt.Evidence],
-        normalizedTranscript: String,
+        index: TranscriptEvidenceIndex,
         duration: Double
     ) -> Double? {
-        let answerEndCandidates = evidence.compactMap {
-            TranscriptTiming.evidenceEnd(quote: $0.quote, transcript: normalizedTranscript)
-        }
+        let answerEndCandidates = evidence.compactMap { index.evidenceEnd(quote: $0.quote) }
         guard answerEndCandidates.count == evidence.count else { return nil }
         guard let answerEnd = answerEndCandidates.max(), answerEnd.isFinite, answerEnd <= duration + 2 else { return nil }
         let leadIn = PodcastPromptPolicy.leadIn(for: duration)
@@ -953,6 +1023,10 @@ final class AIService: AnswerEvaluating {
     }
 
     private func normalizedText(_ text: String) -> String {
+        Self.normalizedText(text)
+    }
+
+    fileprivate static func normalizedText(_ text: String) -> String {
         text
             .lowercased()
             .replacingOccurrences(of: "[^a-z0-9 ]", with: " ", options: .regularExpression)
