@@ -29,13 +29,11 @@ struct PromptEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @EnvironmentObject private var aiAccount: AIAccountStore
-    @State private var newQuestion = ""
-    @State private var newAnswer = ""
-    @State private var newTimestamp = ""
-    @State private var newLeadTime = 0.0
     @State private var audioURLText = ""
     @State private var titleText = ""
     @State private var transcriptText = ""
+    @State private var transcriptPreview = ""
+    @State private var transcriptWordCount = 0
     @State private var summaryText = ""
     @State private var showInvalidURL = false
     @State private var isResolving = false
@@ -45,10 +43,10 @@ struct PromptEditorView: View {
     @State private var showAnalysisError = false
     @State private var showProviderCreditsAction = false
     @State private var showConnectOwnAIAction = false
-    @State private var transcriptExpanded = false
+    @State private var showFullTranscript = false
     @State private var selectedPromptCount = 5
     @State private var promptCountMode: PromptCountMode = .automatic
-    @State private var showAdditionalPromptsStack = false
+    @State private var showAllPrompts = false
     @State private var showAIAccount = false
     @State private var showAIProcessingConsent = false
     @State private var resumeImportAfterConnection = false
@@ -60,414 +58,75 @@ struct PromptEditorView: View {
     @State private var loadedSourceText = ""
     @State private var isLoadingSavedEpisode = false
     @State private var episodeDetailsExpanded = false
-    @State private var addPromptExpanded = false
     @State private var showPromptResetConfirmation = false
     @State private var promptResetEpisodeID: UUID?
     @State private var promptResetStatusText = ""
 
+    /// Prompts shown before "Show more"; the rest stay one tap away in the same list.
+    private static let leadingPromptCount = 3
+
     var body: some View {
-        let visiblePrompts = Array(episodeStore.episode.prompts.prefix(3))
-        let additionalPrompts = Array(episodeStore.episode.prompts.dropFirst(3))
-
         VStack(spacing: 16) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Edit Episode & Prompts")
-                        .font(AgoraTheme.cardTitleFont)
-                        .foregroundColor(AgoraTheme.ink)
+            aiAccessCard
+            importCard
+            backlogCard
 
-                    Text("Work through the steps below. Changes to prompts save automatically.")
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
-                }
-                Spacer()
-                AgoraTag(text: appVersionLabel)
-                Button("Done") {
-                    dismiss()
-                }
-                .buttonStyle(AgoraOutlineButtonStyle())
-                .disabled(isResolving || isPreparingTranscript)
-            }
-
-            AgoraCard {
-                HStack(spacing: 12) {
-                    Image(systemName: hasUsableAI || aiAccount.canStartFreeCredits ? "checkmark.shield.fill" : "person.badge.key.fill")
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundColor(AgoraTheme.accent)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(aiAccessTitle)
-                            .font(AgoraTheme.cardTitleFont)
-                            .foregroundColor(AgoraTheme.ink)
-                        Text(aiAccessDetail)
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-                    }
-                    Spacer()
-                    Button(hasUsableAI || aiAccount.canStartFreeCredits ? "Manage" : "Set Up") {
-                        showAIAccount = true
-                    }
-                    .buttonStyle(AgoraOutlineButtonStyle())
-                }
-            }
-
-            AgoraCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    editorStepHeader(
-                        number: 1,
-                        title: "Choose & Analyze an Episode",
-                        detail: "Paste a link or browse, then import, analyze, and save."
-                    )
-
-                    Text("Podcast Link")
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
-                    Text("Paste an episode or show link from Spotify, Apple Podcasts, Pocket Casts, Overcast, Amazon Music, iHeart, YouTube Music, a public RSS feed, or a direct audio link.")
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
-                    TextField("https://...", text: $audioURLText)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .disabled(isResolving || isPreparingTranscript)
-                        .agoraFieldStyle()
-                        .overlay(alignment: .trailing) {
-                            if !audioURLText.isEmpty {
-                                Button {
-                                    audioURLText = ""
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundColor(AgoraTheme.inkMuted)
-                                        .padding(.trailing, 10)
-                                }
-                                .accessibilityLabel("Clear URL")
-                                .disabled(isResolving || isPreparingTranscript)
-                            }
-                        }
-
-                    browsePodcastsButton
-
-                    if hasPendingSourceChange {
-                        Label("New podcast link ready to import", systemImage: "arrow.triangle.2.circlepath")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.accent)
-                    }
-
-                    Divider()
-
-                    Text("Let AI choose the right number of questions, or set it yourself.")
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
-
-                    Picker("Prompt Count", selection: $promptCountMode) {
-                        ForEach(PromptCountMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .disabled(isResolving || isPreparingTranscript)
-
-                    if promptCountMode == .manual {
-                        HStack {
-                            Text("Number of prompts")
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
-                            Spacer()
-                            Menu {
-                                ForEach(3...12, id: \.self) { count in
-                                    Button("\(count) prompts") {
-                                        selectedPromptCount = count
-                                    }
-                                }
-                            } label: {
-                                Text("\(selectedPromptCount) prompts")
-                            }
-                            .buttonStyle(AgoraOutlineButtonStyle())
-                            .disabled(isResolving || isPreparingTranscript)
-                        }
-                    } else {
-                        Text("Automatic adapts to episode length, content depth, and the number of important ideas.")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-                    }
-
-                    Button("Import, Analyze & Save") {
-                        requestImport()
-                    }
-                    .buttonStyle(AgoraPillButtonStyle())
-                    .disabled(isResolving || isPreparingTranscript)
-
-                    if isResolving {
-                        ProgressView(importStatusText.isEmpty ? "Finding this episode..." : importStatusText)
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-                    } else if isPreparingTranscript {
-                        ProgressView(importStatusText.isEmpty ? "Preparing transcript and summary..." : importStatusText)
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-                    } else if !importStatusText.isEmpty {
-                        Text(importStatusText)
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-                    }
-
-                    if isResolving || isPreparingTranscript {
-                        HStack {
-                            Text("Episode details are saved as soon as they are found. Longer audio may take several minutes to transcribe.")
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
-                            Spacer()
-                            Button("Cancel") {
-                                importTask?.cancel()
-                                if let pending = CloudAnalysisClient.pendingAnalysis,
-                                   pending.expectedAudioURL == episodeStore.episode.audioURL {
-                                    Task {
-                                        do {
-                                            try await CloudAnalysisClient().cancel(jobID: pending.jobID)
-                                            importStatusText = "Cloud analysis cancelled."
-                                        } catch {
-                                            importStatusText = "Stopped waiting, but the cloud job may still be running. Reopen this page to reconnect and cancel it."
-                                        }
-                                    }
-                                }
-                            }
-                            .buttonStyle(AgoraOutlineButtonStyle())
-                        }
-                    }
-                }
-            }
-
-            AgoraCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    editorStepHeader(
-                        number: 2,
-                        title: "Podcast Backlog",
-                        detail: "Queue several episodes to analyze in one batch."
-                    )
-
-                    podcastBacklogButton
-                }
-            }
-
-            AgoraCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            episodeDetailsExpanded.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 12) {
-                            editorStepHeader(
-                                number: 3,
-                                title: "Review Episode Details",
-                                detail: episodeDetailsSummary
-                            )
-                            Spacer()
-                            Image(systemName: episodeDetailsExpanded ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(AgoraTheme.accent)
-                        }
-                    }
-                    .buttonStyle(.plain)
-
-                    if episodeDetailsExpanded {
-                        Divider()
-
-                        Text("Episode Title")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-                        TextField("Fills in after import", text: $titleText)
-                            .agoraFieldStyle()
-
-                        Text("Episode Summary")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-                        AgoraExpandableText(
-                            text: summaryText.isEmpty ? "A useful episode summary will appear after import." : summaryText,
-                            collapsedLineLimit: 4,
-                            expansionThreshold: 260,
-                            color: summaryText.isEmpty ? AgoraTheme.inkMuted : AgoraTheme.ink
-                        )
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.white.opacity(0.85))
-                            .cornerRadius(14)
-
-                        Text("Episode Transcript")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-                        transcriptEditor
-                    }
-                }
-            }
-
-            editorStepHeader(
-                number: 4,
-                title: "Review Prompts",
-                detail: episodeStore.episode.prompts.isEmpty
-                    ? "Generated questions will appear here."
-                    : "\(episodeStore.episode.prompts.count) questions saved automatically."
-            )
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            if !episodeStore.episode.prompts.isEmpty {
-                AgoraCard {
-                    VStack(alignment: .leading, spacing: 9) {
-                        HStack(spacing: 12) {
-                            Text("Complete prompt timeline")
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
-                            Spacer(minLength: 8)
-                            Button {
-                                promptResetEpisodeID = episodeStore.episode.id
-                                showPromptResetConfirmation = true
-                            } label: {
-                                Label("Reset Prompts", systemImage: "arrow.counterclockwise")
-                            }
-                            .buttonStyle(AgoraPillButtonStyle())
-                            .disabled(isResolving || isPreparingTranscript)
-                            .accessibilityLabel("Reset this episode's prompt progress")
-                            .accessibilityHint("Clears answers and grades and rewinds this episode, keeping its questions and earned points")
-                        }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(episodeStore.episode.prompts.sorted { $0.timestampSeconds < $1.timestampSeconds }) { prompt in
-                                    AgoraTag(text: formatEpisodeTime(prompt.timestampSeconds))
-                                }
-                            }
-                        }
-                        Text("\(episodeStore.episode.prompts.count) questions across \(formatEpisodeTime(promptEditorDurationSeconds)). Later prompts remain visible here even when their editor cards are collapsed below.")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-                        if !promptResetStatusText.isEmpty {
-                            Text(promptResetStatusText)
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.accent)
-                                .accessibilityIdentifier("promptResetStatus")
-                        }
-                    }
-                }
-            }
-
-            ForEach(Array(visiblePrompts.enumerated()), id: \.element.id) { index, prompt in
-                PromptRow(index: index, prompt: prompt, episodeDuration: promptEditorDurationSeconds) {
-                    episodeStore.deletePrompt(prompt)
-                } onUpdate: { updated in
-                    episodeStore.updatePrompt(updated)
-                }
-            }
-
-            if !additionalPrompts.isEmpty {
-                Button(showAdditionalPromptsStack ? "Hide additional prompts" : "See additional prompts generated") {
-                    showAdditionalPromptsStack.toggle()
-                }
-                .buttonStyle(AgoraOutlineButtonStyle())
-            }
-
-            if showAdditionalPromptsStack, !additionalPrompts.isEmpty {
-                AdditionalPromptsCarousel(
-                    prompts: additionalPrompts,
-                    startIndex: visiblePrompts.count,
-                    episodeDuration: promptEditorDurationSeconds
-                ) { prompt in
-                    episodeStore.deletePrompt(prompt)
-                } onUpdate: { updated in
-                    episodeStore.updatePrompt(updated)
-                }
-                .frame(height: 640)
-            }
-
-            AgoraCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            addPromptExpanded.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 24, weight: .semibold))
-                                .foregroundColor(AgoraTheme.accent)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Add a Prompt Manually")
-                                    .font(AgoraTheme.cardTitleFont)
-                                    .foregroundColor(AgoraTheme.ink)
-                                Text("Optional: create your own question and answer.")
-                                    .font(AgoraTheme.tagFont)
-                                    .foregroundColor(AgoraTheme.inkMuted)
-                            }
-                            Spacer()
-                            Image(systemName: addPromptExpanded ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(AgoraTheme.accent)
-                        }
-                    }
-                    .buttonStyle(.plain)
-
-                    if addPromptExpanded {
-                        Divider()
-
-                        TextField("Answer heard by (seconds)", text: $newTimestamp)
-                            .keyboardType(.decimalPad)
-                            .agoraFieldStyle()
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text("Extra Delay: \(Int(newLeadTime))s after answer")
-                                    .font(AgoraTheme.tagFont)
-                                    .foregroundColor(AgoraTheme.inkMuted)
-                                Spacer()
-                                Menu {
-                                    ForEach([0, 5, 10, 15, 20, 30], id: \.self) { step in
-                                        Button("\(step)s") { newLeadTime = Double(step) }
-                                    }
-                                } label: {
-                                    Text("Quick Select")
-                                }
-                                .buttonStyle(AgoraOutlineButtonStyle())
-                            }
-                            Slider(value: $newLeadTime, in: 0...60, step: 5)
-                        }
-                        .padding(.top, 4)
-
-                        TextField("Question", text: $newQuestion)
-                            .agoraFieldStyle()
-
-                        TextField("Expected answer", text: $newAnswer)
-                            .agoraFieldStyle()
-
-                        Button("Add Prompt") {
-                            addPrompt()
-                        }
-                        .buttonStyle(AgoraPillButtonStyle())
-                        .disabled(promptValidationMessage != nil)
-
-                        if let promptValidationMessage {
-                            Text(promptValidationMessage)
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
-                        }
-                    }
+            // Details, prompts and manual prompts only mean something once an
+            // episode exists, so a first-time listener sees two clear steps.
+            if hasEpisode {
+                episodeDetailsCard
+                promptsSection
+                AddPromptCard(episodeDuration: promptEditorDurationSeconds) { prompt in
+                    episodeStore.addPrompt(prompt)
+                    AgoraHaptics.success()
                 }
             }
         }
         .padding(16)
+        .animation(.easeInOut(duration: 0.2), value: hasEpisode)
+        .navigationTitle(hasEpisode ? "Edit Episode" : "Import a Podcast")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
+                    .fontWeight(.semibold)
+                    .disabled(isBusy)
+                    .accessibilityHint(isBusy ? "Available when the current import finishes or is canceled" : "Closes the editor")
+            }
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { Self.dismissKeyboard() }
+            }
+        }
+        // Swiping the sheet away mid-import would orphan the running task, so it
+        // closes only through Done (enabled again once the import ends or is canceled).
+        .interactiveDismissDisabled(isBusy)
+        .navigationDestination(isPresented: $showPodcastBacklog) {
+            PodcastBacklogView(episodeStore: episodeStore)
+                .environmentObject(aiAccount)
+        }
+        .navigationDestination(isPresented: $showFullTranscript) {
+            EpisodeTranscriptView(
+                title: titleText.isEmpty ? episodeStore.episode.title : titleText,
+                transcript: transcriptText
+            )
+        }
         .onAppear {
             loadSavedEpisodeFields()
             resumeCloudAnalysisIfNeeded()
         }
-        .onChange(of: episodeStore.episode.id) { _ in
+        .onValueChange(of: episodeStore.episode.id) { _ in
             showPromptResetConfirmation = false
             promptResetEpisodeID = nil
             promptResetStatusText = ""
             loadSavedEpisodeFields()
         }
-        .onChange(of: audioURLText) { newValue in
+        .onValueChange(of: audioURLText) { newValue in
             guard !isLoadingSavedEpisode, normalizedSourceText(newValue) != loadedSourceText else { return }
             titleText = ""
-            transcriptText = ""
+            setTranscriptText("")
             summaryText = ""
-            transcriptExpanded = false
-            showAdditionalPromptsStack = false
+            showAllPrompts = false
             importStatusText = newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ? ""
                 : "New link detected. Import will replace the current episode."
@@ -478,6 +137,7 @@ struct PromptEditorView: View {
                       episodeStore.episode.id == episodeID else { return }
                 if onResetPromptProgress(episodeID) {
                     promptResetStatusText = "Ready to replay. Tap Done, then Play to hear these questions again."
+                    AgoraHaptics.success()
                 }
                 promptResetEpisodeID = nil
             }
@@ -485,7 +145,7 @@ struct PromptEditorView: View {
         } message: {
             Text("This clears this episode's saved answers and grades and rewinds it to the beginning. Your prompts, transcript, and earned Agora Points are kept. Repeating an answer won't award the same points again.")
         }
-        .alert("Invalid URL", isPresented: $showInvalidURL) {
+        .alert("Invalid Link", isPresented: $showInvalidURL) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Paste one complete podcast page, public RSS feed, or direct audio link.")
@@ -519,10 +179,6 @@ struct PromptEditorView: View {
             AIAccountView()
                 .environmentObject(aiAccount)
         }
-        .sheet(isPresented: $showPodcastBacklog) {
-            PodcastBacklogView(episodeStore: episodeStore)
-                .environmentObject(aiAccount)
-        }
         .sheet(isPresented: $showPodcastSearch, onDismiss: {
             guard resumeImportAfterSearch else { return }
             resumeImportAfterSearch = false
@@ -535,23 +191,346 @@ struct PromptEditorView: View {
         }
     }
 
-    private func editorStepHeader(number: Int, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: 11) {
-            Text("\(number)")
-                .font(AgoraTheme.buttonFont)
-                .foregroundColor(.white)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(AgoraTheme.accent))
+    // MARK: - Sections
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(AgoraTheme.cardTitleFont)
-                    .foregroundColor(AgoraTheme.ink)
-                Text(detail)
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
-                    .lineLimit(2)
+    private var aiAccessCard: some View {
+        AgoraCard {
+            HStack(spacing: 12) {
+                Image(systemName: hasUsableAI || aiAccount.canStartFreeCredits ? "checkmark.shield.fill" : "person.badge.key.fill")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(AgoraTheme.accentText)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(aiAccessTitle)
+                        .font(AgoraTheme.cardTitleFont)
+                        .foregroundStyle(AgoraTheme.ink)
+                    Text(aiAccessDetail)
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 8)
+                Button(hasUsableAI || aiAccount.canStartFreeCredits ? "Manage" : "Set Up") {
+                    showAIAccount = true
+                }
+                .buttonStyle(AgoraOutlineButtonStyle())
+                .accessibilityLabel(hasUsableAI || aiAccount.canStartFreeCredits ? "Manage AI account" : "Set up AI account")
             }
+        }
+    }
+
+    private var importCard: some View {
+        AgoraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                EditorStepHeader(
+                    number: 1,
+                    title: "Choose & Analyze an Episode",
+                    detail: "Paste a link or browse, then import, analyze, and save."
+                )
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Podcast Link")
+                        .font(AgoraTheme.footnoteFont.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.ink)
+                    Text("Paste an episode link from any podcast app, a public RSS feed, or a direct audio link.")
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                TextField("https://...", text: $audioURLText)
+                    .keyboardType(.URL)
+                    .textContentType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { requestImport() }
+                    .disabled(isBusy)
+                    .padding(.trailing, audioURLText.isEmpty ? 0 : 26)
+                    .agoraFieldStyle()
+                    .overlay(alignment: .trailing) {
+                        if !audioURLText.isEmpty {
+                            Button {
+                                audioURLText = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(AgoraTheme.inkMuted)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Clear link")
+                            .disabled(isBusy)
+                        }
+                    }
+
+                browsePodcastsButton
+
+                if hasPendingSourceChange {
+                    Label("New podcast link ready to import", systemImage: "arrow.triangle.2.circlepath")
+                        .font(AgoraTheme.footnoteFont.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.accentText)
+                }
+
+                Divider()
+
+                Text("Let AI choose the right number of questions, or set it yourself.")
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Picker("Prompt Count", selection: $promptCountMode) {
+                    ForEach(PromptCountMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(isBusy)
+                .onValueChange(of: promptCountMode) { _ in AgoraHaptics.selection() }
+
+                if promptCountMode == .manual {
+                    HStack {
+                        Text("Number of prompts")
+                            .font(AgoraTheme.footnoteFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
+                        Spacer()
+                        Menu {
+                            Picker("Number of prompts", selection: $selectedPromptCount) {
+                                ForEach(3...12, id: \.self) { count in
+                                    Text("\(count) prompts").tag(count)
+                                }
+                            }
+                        } label: {
+                            Text("\(selectedPromptCount) prompts")
+                        }
+                        .buttonStyle(AgoraOutlineButtonStyle())
+                        .disabled(isBusy)
+                    }
+                } else {
+                    Text("Automatic adapts to episode length, content depth, and the number of important ideas.")
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Button("Import, Analyze & Save") {
+                    requestImport()
+                }
+                .buttonStyle(AgoraPillButtonStyle())
+                .disabled(isBusy)
+
+                importProgress
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var importProgress: some View {
+        if isBusy {
+            HStack(alignment: .top, spacing: 10) {
+                ProgressView()
+                    .tint(AgoraTheme.accentText)
+                Text(importStatusText.isEmpty
+                     ? (isResolving ? "Finding this episode..." : "Preparing transcript and summary...")
+                     : importStatusText)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Episode details are saved as soon as they are found. Longer audio can take several minutes; Agora keeps your screen awake until it finishes.")
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Cancel Import", role: .cancel) {
+                    cancelImport()
+                }
+                .buttonStyle(AgoraOutlineButtonStyle())
+            }
+        } else if !importStatusText.isEmpty {
+            Text(importStatusText)
+                .font(AgoraTheme.footnoteFont)
+                .foregroundStyle(AgoraTheme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var backlogCard: some View {
+        AgoraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                EditorStepHeader(
+                    number: 2,
+                    title: "Podcast Backlog",
+                    detail: "Queue several episodes to analyze in one batch."
+                )
+
+                Button {
+                    showPodcastBacklog = true
+                } label: {
+                    Label("Open Podcast Backlog", systemImage: "rectangle.stack.badge.plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(AgoraOutlineButtonStyle())
+                .disabled(isBusy)
+                .accessibilityHint("Opens the multi-episode podcast analysis queue")
+            }
+        }
+    }
+
+    private var episodeDetailsCard: some View {
+        AgoraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        episodeDetailsExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        EditorStepHeader(
+                            number: 3,
+                            title: "Review Episode Details",
+                            detail: episodeDetailsSummary
+                        )
+                        Spacer()
+                        Image(systemName: "chevron.down")
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(AgoraTheme.accentText)
+                            .rotationEffect(.degrees(episodeDetailsExpanded ? 180 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(episodeDetailsExpanded ? "Expanded" : "Collapsed")
+                .accessibilityHint("Shows the title, summary, and transcript")
+
+                if episodeDetailsExpanded {
+                    Divider()
+
+                    Text("Episode Title")
+                        .font(AgoraTheme.footnoteFont.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.ink)
+                    TextField("Fills in after import", text: $titleText)
+                        .submitLabel(.done)
+                        .agoraFieldStyle()
+
+                    Text("Episode Summary")
+                        .font(AgoraTheme.footnoteFont.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.ink)
+                    AgoraExpandableText(
+                        text: summaryText.isEmpty ? "A useful episode summary will appear after import." : summaryText,
+                        collapsedLineLimit: 4,
+                        expansionThreshold: 260,
+                        color: summaryText.isEmpty ? AgoraTheme.inkMuted : AgoraTheme.ink
+                    )
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(Color.white.opacity(0.85))
+                        )
+
+                    Text("Episode Transcript")
+                        .font(AgoraTheme.footnoteFont.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.ink)
+                    transcriptPreviewCard
+                }
+            }
+        }
+    }
+
+    /// A short, read-only preview. The full transcript opens on its own screen,
+    /// rendered lazily, so a two-hour episode never lays out in one text view.
+    private var transcriptPreviewCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if transcriptPreview.isEmpty {
+                Text("No transcript yet. It appears here after import.")
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+            } else {
+                Text(transcriptPreview)
+                    .font(AgoraTheme.bodyFont)
+                    .foregroundStyle(AgoraTheme.ink)
+                    .lineLimit(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack {
+                    Text("About \(transcriptWordCount.formatted()) words")
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                    Spacer()
+                    Button("Read Full Transcript") { showFullTranscript = true }
+                        .buttonStyle(AgoraOutlineButtonStyle())
+                }
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.white.opacity(0.85))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(AgoraTheme.ink.opacity(0.12), lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private var promptsSection: some View {
+        let prompts = episodeStore.episode.prompts
+        let visibleCount = showAllPrompts ? prompts.count : min(prompts.count, Self.leadingPromptCount)
+        let hiddenCount = prompts.count - visibleCount
+
+        EditorStepHeader(
+            number: 4,
+            title: "Review Prompts",
+            detail: prompts.isEmpty
+                ? "Generated questions will appear here."
+                : "\(prompts.count) questions, saved automatically."
+        )
+        .frame(maxWidth: .infinity, alignment: .leading)
+
+        if !prompts.isEmpty {
+            PromptTimelineCard(
+                timestamps: prompts.map(\.timestampSeconds),
+                durationSeconds: promptEditorDurationSeconds,
+                statusText: promptResetStatusText,
+                isResetDisabled: isBusy
+            ) {
+                promptResetEpisodeID = episodeStore.episode.id
+                showPromptResetConfirmation = true
+            }
+        }
+
+        ForEach(Array(prompts.prefix(visibleCount).enumerated()), id: \.element.id) { index, prompt in
+            PromptRow(index: index, prompt: prompt, episodeDuration: promptEditorDurationSeconds) {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    episodeStore.deletePrompt(prompt)
+                }
+            } onUpdate: { updated, animated in
+                if animated {
+                    withAnimation(.easeInOut(duration: 0.25)) { episodeStore.updatePrompt(updated) }
+                } else {
+                    episodeStore.updatePrompt(updated)
+                }
+            }
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+
+        if prompts.count > Self.leadingPromptCount {
+            Button {
+                withAnimation(.easeInOut(duration: 0.25)) { showAllPrompts.toggle() }
+            } label: {
+                Label(
+                    showAllPrompts ? "Show Fewer Prompts" : "Show \(hiddenCount) More Prompt\(hiddenCount == 1 ? "" : "s")",
+                    systemImage: showAllPrompts ? "chevron.up" : "chevron.down"
+                )
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(AgoraOutlineButtonStyle())
+            .accessibilityValue(showAllPrompts ? "Expanded" : "Collapsed")
         }
     }
 
@@ -563,72 +542,18 @@ struct PromptEditorView: View {
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(AgoraOutlineButtonStyle())
-        .disabled(isResolving || isPreparingTranscript)
+        .disabled(isBusy)
         .accessibilityHint("Search podcasts and pick an episode without leaving Agora")
     }
 
-    private var podcastBacklogButton: some View {
-        Button {
-            showPodcastBacklog = true
-        } label: {
-            Label("Podcast Backlog", systemImage: "rectangle.stack.badge.plus")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(AgoraOutlineButtonStyle())
-        .disabled(isResolving || isPreparingTranscript)
-        .accessibilityHint("Opens the multi-episode podcast analysis queue")
+    // MARK: - State helpers
+
+    private var isBusy: Bool {
+        isResolving || isPreparingTranscript
     }
 
-    @ViewBuilder
-    private var transcriptEditor: some View {
-        if transcriptExpanded {
-            TextEditor(text: Binding(
-                get: { TranscriptTiming.plainText(transcriptText) },
-                set: { transcriptText = $0 }
-            ))
-                .scrollContentBackground(.hidden)
-                .foregroundColor(AgoraTheme.ink)
-                .background(Color.clear)
-                .frame(minHeight: 200)
-                .padding(10)
-                .background(Color.white.opacity(0.85))
-                .cornerRadius(14)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(AgoraTheme.cardStroke, lineWidth: 1)
-                )
-            HStack {
-                Spacer()
-                Button("Show less") { transcriptExpanded = false }
-                    .buttonStyle(AgoraOutlineButtonStyle())
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                if transcriptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("No transcript yet")
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
-                } else {
-                    Text(TranscriptTiming.plainText(transcriptText))
-                        .font(AgoraTheme.bodyFont)
-                        .foregroundColor(AgoraTheme.ink)
-                        .lineLimit(4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                HStack {
-                    Spacer()
-                    Button("Show more") { transcriptExpanded = true }
-                        .buttonStyle(AgoraOutlineButtonStyle())
-                }
-            }
-            .padding(10)
-            .background(Color.white.opacity(0.85))
-            .cornerRadius(14)
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(AgoraTheme.cardStroke, lineWidth: 1)
-            )
-        }
+    private var hasEpisode: Bool {
+        !episodeStore.episode.audioURL.isFileURL
     }
 
     private var episodeDetailsSummary: String {
@@ -658,7 +583,44 @@ struct PromptEditorView: View {
         if aiAccount.isConnected { return "Analysis is billed directly to the provider account you connected." }
         if aiAccount.canStartFreeCredits { return "The Agora covers your first AI usage. Just import a podcast, no setup needed." }
         if aiAccount.freeCreditsUsedUp { return AgoraFreeCredits.usedUpMessage }
-        return "The Agora is free. Connect a provider account to run transcript analysis."
+        return "Connect a provider account to create transcripts and questions."
+    }
+
+    /// Keeps the full transcript (with its timing markers) for analysis and a
+    /// small plain-text preview for display, computed once per change rather than
+    /// on every redraw.
+    @MainActor
+    private func setTranscriptText(_ value: String) {
+        transcriptText = value
+        guard !value.isEmpty else {
+            transcriptPreview = ""
+            transcriptWordCount = 0
+            return
+        }
+        let words = TranscriptTiming.plainText(value).split(whereSeparator: { $0.isWhitespace })
+        transcriptWordCount = words.count
+        transcriptPreview = words.prefix(120).joined(separator: " ")
+    }
+
+    @MainActor
+    private func cancelImport() {
+        importTask?.cancel()
+        AgoraHaptics.impact()
+        if let pending = CloudAnalysisClient.pendingAnalysis,
+           pending.expectedAudioURL == episodeStore.episode.audioURL {
+            Task {
+                do {
+                    try await CloudAnalysisClient().cancel(jobID: pending.jobID)
+                    importStatusText = "Cloud analysis canceled."
+                } catch {
+                    importStatusText = "Stopped waiting, but the cloud job may still be running. Reopen this page to reconnect and cancel it."
+                }
+            }
+        }
+    }
+
+    private static func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     @MainActor
@@ -669,10 +631,10 @@ struct PromptEditorView: View {
             : (episodeStore.episode.sourceURL ?? episodeStore.episode.audioURL).absoluteString
         loadedSourceText = normalizedSourceText(audioURLText)
         titleText = episodeStore.episode.audioURL.isFileURL ? "" : episodeStore.episode.title
-        transcriptText = episodeStore.episode.transcript ?? ""
+        setTranscriptText(episodeStore.episode.transcript ?? "")
         summaryText = episodeStore.episode.summary ?? ""
-        transcriptExpanded = false
-        showAdditionalPromptsStack = false
+        showAllPrompts = false
+        showFullTranscript = false
         isLoadingSavedEpisode = false
     }
 
@@ -749,7 +711,12 @@ struct PromptEditorView: View {
         guard !isResolving, !isPreparingTranscript else { return }
         isResolving = true
         importStatusText = "Finding the episode and its feed..."
+        // Auto-lock would suspend Agora mid-transcription and waste the AI work
+        // already paid for, so the screen stays on and iOS grants extra background
+        // time until the run ends.
+        let processingLease = AgoraProcessingLease.begin(named: "Agora episode analysis")
         defer {
+            processingLease.end()
             isResolving = false
             importTask = nil
         }
@@ -819,6 +786,7 @@ struct PromptEditorView: View {
                 && !(episodeStore.episode.summary ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             if alreadyPrepared {
                 importStatusText = "Episode loaded instantly. Its saved transcript, brief, and prompts are ready."
+                AgoraHaptics.success()
                 return
             }
             importStatusText = "Episode saved. Analyzing the complete podcast..."
@@ -863,14 +831,13 @@ struct PromptEditorView: View {
                 model: AIAccountStore.selectedModelID(),
                 providerAPIKey: providerKey,
                 forceRefresh: forceRefresh,
-                progress: { status in
-                    Task { @MainActor in self.importStatusText = status }
-                }
+                progress: statusReporter()
             )
             try await applyAnalysis(analysis, expectedAudioURL: expectedURL)
             CloudAnalysisClient.acknowledgeSavedAnalysis(jobID: completedJobID)
             selectedPromptCount = analysis.recommendedPromptCount
             importStatusText = "Episode brief, full transcript, and \(analysis.prompts.count) prompts are ready."
+            AgoraHaptics.success()
         } catch {
             if CloudAnalysisClient.pendingAnalysis != nil, !operationWasCancelled(error) {
                 importStatusText = "Your cloud analysis is still saved. Reopen this page to reconnect; no duplicate AI run has been started."
@@ -883,6 +850,16 @@ struct PromptEditorView: View {
             }
             importStatusText = "Episode details were saved, but cloud analysis could not finish."
             presentAnalysisError(error)
+        }
+    }
+
+    /// A Sendable progress callback that hops to the main actor to update the status line.
+    private func statusReporter() -> @Sendable (String) -> Void {
+        let update: @MainActor @Sendable (String) -> Void = { status in
+            importStatusText = status
+        }
+        return { status in
+            Task { @MainActor in update(status) }
         }
     }
 
@@ -903,13 +880,14 @@ struct PromptEditorView: View {
                 importTask = nil
             }
             do {
-                guard let (analysis, expectedURL, completedJobID) = try await CloudAnalysisClient().resumePending(progress: { status in
-                    Task { @MainActor in self.importStatusText = status }
-                }) else { return }
+                guard let (analysis, expectedURL, completedJobID) = try await CloudAnalysisClient().resumePending(
+                    progress: statusReporter()
+                ) else { return }
                 try await applyAnalysis(analysis, expectedAudioURL: expectedURL)
                 CloudAnalysisClient.acknowledgeSavedAnalysis(jobID: completedJobID)
                 selectedPromptCount = analysis.recommendedPromptCount
                 importStatusText = "Your cloud analysis is complete and ready."
+                AgoraHaptics.success()
             } catch {
                 presentAnalysisError(error)
             }
@@ -932,7 +910,7 @@ struct PromptEditorView: View {
         audioURLText = sourceURL.absoluteString
         loadedSourceText = normalizedSourceText(sourceURL.absoluteString)
         isLoadingSavedEpisode = false
-        transcriptText = preferredTranscript ?? ""
+        setTranscriptText(preferredTranscript ?? "")
         summaryText = initialSummary ?? ""
         if let duration = imported.durationSeconds { PlayerDurationCache.shared.duration = duration }
         episodeStore.importEpisode(
@@ -984,7 +962,7 @@ struct PromptEditorView: View {
             guard transcript.split(whereSeparator: { $0.isWhitespace }).count >= 120 else {
                 throw AIServiceError.transcriptTooShort
             }
-            transcriptText = transcript
+            setTranscriptText(transcript)
             if episodeStore.episode.audioURL == imported.audioURL {
                 episodeStore.updateTranscript(transcript)
             }
@@ -996,7 +974,7 @@ struct PromptEditorView: View {
                 .first { $0.isFinite && $0 > 10 }
             let analysis = try await AIService().analyzeEpisode(
                 title: titleText,
-                audioURL: nil,
+                audioURL: imported.audioURL,
                 transcript: transcript,
                 audioDuration: effectiveDuration,
                 desiredCount: promptCountMode == .manual ? selectedPromptCount : nil,
@@ -1012,6 +990,7 @@ struct PromptEditorView: View {
                 selectedPromptCount = analysis.recommendedPromptCount
             }
             importStatusText = "Episode brief, full transcript, and \(analysis.prompts.count) prompts are ready."
+            AgoraHaptics.success()
         } catch {
             if operationWasCancelled(error) {
                 importStatusText = "Analysis canceled. Saved episode details and transcript were kept."
@@ -1033,7 +1012,11 @@ struct PromptEditorView: View {
             return
         }
         analysisErrorMessage = error.localizedDescription
+        AgoraHaptics.warning()
         if case OpenRouterClientError.freeCreditsUsedUp = error {
+            // Mark the credits spent first: the app-wide notification can arrive after
+            // this alert, and must then find nothing left to announce a second time.
+            aiAccount.markFreeCreditsUsedUp()
             aiAccount.freeCreditsNoticePending = false
             analysisErrorMessage = freeCreditsUsedUpExplanation
             showConnectOwnAIAction = true
@@ -1061,7 +1044,7 @@ struct PromptEditorView: View {
             throw AIServiceError.noQualityPrompts
         }
         try await episodeStore.saveAnalysis(analysis, expectedAudioURL: expectedAudioURL)
-        transcriptText = analysis.transcript
+        setTranscriptText(analysis.transcript)
         summaryText = analysis.summary
         if analysis.duration.isFinite, analysis.duration > 10 {
             PlayerDurationCache.shared.duration = analysis.duration
@@ -1104,80 +1087,254 @@ struct PromptEditorView: View {
         return PodcastPromptPolicy.minimumCount(for: duration)
     }
 
-    private func addPrompt() {
-        guard let timestamp = Double(newTimestamp), timestamp.isFinite,
-              timestamp >= 1, timestamp <= promptEditorDurationSeconds else { return }
-        let question = newQuestion.trimmingCharacters(in: .whitespacesAndNewlines)
-        let answer = newAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !answer.isEmpty else { return }
-
-        let prompt = Prompt(
-            id: UUID(),
-            timestampSeconds: timestamp,
-            question: question,
-            expectedAnswer: answer,
-            leadTimeSeconds: newLeadTime
-        )
-
-        episodeStore.addPrompt(prompt)
-        newTimestamp = ""
-        newQuestion = ""
-        newAnswer = ""
-        newLeadTime = 0
-    }
-
-    private var promptValidationMessage: String? {
-        let hasAnyInput = !newTimestamp.isEmpty || !newQuestion.isEmpty || !newAnswer.isEmpty
-        guard hasAnyInput else { return "Enter when the answer has been heard, the question, and its podcast-supported answer." }
-        guard let timestamp = Double(newTimestamp), timestamp.isFinite else {
-            return "Enter the timestamp in seconds."
-        }
-        guard timestamp >= 1, timestamp <= promptEditorDurationSeconds else {
-            return "Choose a timestamp between 1 second and \(Int(promptEditorDurationSeconds)) seconds."
-        }
-        guard !newQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return "Enter the question to ask the listener."
-        }
-        guard !newAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return "Enter the answer supported by the podcast."
-        }
-        return nil
-    }
-
     private var promptEditorDurationSeconds: Double {
         let maxPrompt = episodeStore.episode.prompts.map(\.timestampSeconds).max() ?? 0
         return max(episodeStore.episode.durationSeconds ?? 0, PlayerDurationCache.shared.duration, maxPrompt + 60, 600)
     }
+}
 
-    private var appVersionLabel: String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-        return "v\(version) (\(build))"
+/// "Step N" header used by the editor cards. VoiceOver reads it as one element.
+private struct EditorStepHeader: View {
+    let number: Int
+    let title: String
+    let detail: String
+    @ScaledMetric(relativeTo: .headline) private var badgeSize: CGFloat = 30
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 11) {
+            Text("\(number)")
+                .font(AgoraTheme.buttonFont)
+                .foregroundStyle(AgoraTheme.inkOnAccent)
+                .frame(width: badgeSize, height: badgeSize)
+                .background(Circle().fill(AgoraTheme.accentText))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(AgoraTheme.cardTitleFont)
+                    .foregroundStyle(AgoraTheme.ink)
+                Text(detail)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+                    .lineLimit(2)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Step \(number): \(title)")
+        .accessibilityValue(detail)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct PromptTimelineCard: View {
+    let timestamps: [Double]
+    let durationSeconds: Double
+    let statusText: String
+    let isResetDisabled: Bool
+    let onReset: () -> Void
+
+    var body: some View {
+        AgoraCard {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 12) {
+                    Text("Prompt timeline")
+                        .font(AgoraTheme.footnoteFont.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.ink)
+                    Spacer(minLength: 8)
+                    Button(action: onReset) {
+                        Label("Reset Progress", systemImage: "arrow.counterclockwise")
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .buttonStyle(AgoraOutlineButtonStyle())
+                    .disabled(isResetDisabled)
+                    .accessibilityLabel("Reset this episode's prompt progress")
+                    .accessibilityHint("Clears answers and grades and rewinds this episode, keeping its questions and earned points")
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(timestamps.enumerated()), id: \.offset) { _, seconds in
+                            AgoraTag(text: formatEpisodeClock(seconds))
+                        }
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Prompt times")
+                .accessibilityValue(timestamps.map { formatEpisodeClock($0) }.joined(separator: ", "))
+                Text("\(timestamps.count) questions across \(formatEpisodeClock(durationSeconds)).")
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+                if !statusText.isEmpty {
+                    Text(statusText)
+                        .font(AgoraTheme.footnoteFont.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.accentText)
+                        .accessibilityIdentifier("promptResetStatus")
+                }
+            }
+        }
+    }
+}
+
+/// Owns its own text state so typing a manual prompt only redraws this card.
+private struct AddPromptCard: View {
+    let episodeDuration: Double
+    let onAdd: (Prompt) -> Void
+
+    @State private var isExpanded = false
+    @State private var timestampText = ""
+    @State private var leadTime = 0.0
+    @State private var question = ""
+    @State private var answer = ""
+
+    var body: some View {
+        AgoraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(AgoraTheme.accentText)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Add a Prompt Manually")
+                                .font(AgoraTheme.cardTitleFont)
+                                .foregroundStyle(AgoraTheme.ink)
+                            Text("Optional: create your own question and answer.")
+                                .font(AgoraTheme.footnoteFont)
+                                .foregroundStyle(AgoraTheme.inkMuted)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.down")
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(AgoraTheme.accentText)
+                            .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+
+                if isExpanded {
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Answer heard by")
+                            .font(AgoraTheme.footnoteFont.weight(.semibold))
+                            .foregroundStyle(AgoraTheme.ink)
+                        TextField("Time, like 31:20 or 1880", text: $timestampText)
+                            .keyboardType(.numbersAndPunctuation)
+                            .autocorrectionDisabled()
+                            .submitLabel(.next)
+                            .agoraFieldStyle()
+                            .accessibilityHint("Minutes and seconds, or total seconds")
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Extra delay: \(Int(leadTime))s after answer")
+                                .font(AgoraTheme.footnoteFont)
+                                .foregroundStyle(AgoraTheme.inkMuted)
+                            Spacer()
+                            Menu {
+                                ForEach([0, 5, 10, 15, 20, 30], id: \.self) { step in
+                                    Button("\(step)s") { leadTime = Double(step) }
+                                }
+                            } label: {
+                                Text("Quick Select")
+                            }
+                            .buttonStyle(AgoraOutlineButtonStyle())
+                        }
+                        Slider(value: $leadTime, in: 0...60, step: 5)
+                            .accessibilityLabel("Extra delay")
+                            .accessibilityValue("\(Int(leadTime)) seconds")
+                    }
+                    .padding(.top, 4)
+
+                    TextField("Question", text: $question, axis: .vertical)
+                        .lineLimit(1...6)
+                        .agoraFieldStyle()
+
+                    TextField("Expected answer", text: $answer, axis: .vertical)
+                        .lineLimit(1...6)
+                        .agoraFieldStyle()
+
+                    Button("Add Prompt") {
+                        addPrompt()
+                    }
+                    .buttonStyle(AgoraPillButtonStyle())
+                    .disabled(validationMessage != nil)
+
+                    if let validationMessage {
+                        Text(validationMessage)
+                            .font(AgoraTheme.footnoteFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
     }
 
-    private func formatEpisodeTime(_ seconds: Double) -> String {
-        guard seconds.isFinite else { return "0:00" }
-        let value = max(Int(seconds.rounded()), 0)
-        return String(format: "%d:%02d", value / 60, value % 60)
+    private func addPrompt() {
+        guard validationMessage == nil, let timestamp = parseEpisodeTimestamp(timestampText) else { return }
+        onAdd(Prompt(
+            id: UUID(),
+            timestampSeconds: timestamp,
+            question: question.trimmingCharacters(in: .whitespacesAndNewlines),
+            expectedAnswer: answer.trimmingCharacters(in: .whitespacesAndNewlines),
+            leadTimeSeconds: leadTime
+        ))
+        timestampText = ""
+        question = ""
+        answer = ""
+        leadTime = 0
+    }
+
+    private var validationMessage: String? {
+        let hasAnyInput = !timestampText.isEmpty || !question.isEmpty || !answer.isEmpty
+        guard hasAnyInput else { return "Enter when the answer has been heard, the question, and its podcast-supported answer." }
+        guard let timestamp = parseEpisodeTimestamp(timestampText) else {
+            return "Enter the time as minutes:seconds (31:20) or total seconds (1880)."
+        }
+        guard timestamp >= 1, timestamp <= episodeDuration else {
+            return "Choose a time between 0:01 and \(formatEpisodeClock(episodeDuration))."
+        }
+        guard !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return "Enter the question to ask the listener."
+        }
+        guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return "Enter the answer supported by the podcast."
+        }
+        return nil
     }
 }
 
 private struct PromptRow: View {
+    private enum Field: Hashable { case question, answer }
+
     let index: Int
     let prompt: Prompt
     let episodeDuration: Double
     let onDelete: () -> Void
-    let onUpdate: (Prompt) -> Void
+    /// The second argument asks for an animated update (used when a timing change re-sorts the list).
+    let onUpdate: (Prompt, Bool) -> Void
 
     @State private var question: String
     @State private var expectedAnswer: String
     @State private var timestampSeconds: Double
     @State private var leadTimeSeconds: Double
-    @State private var showFullQuestion = false
-    @State private var showFullAnswer = false
     @State private var isExpanded = false
+    @State private var showDeleteConfirmation = false
+    @State private var isDraggingSlider = false
+    @State private var hasPendingEdits = false
+    @State private var commitTask: Task<Void, Never>?
+    @FocusState private var focusedField: Field?
 
-    init(index: Int, prompt: Prompt, episodeDuration: Double, onDelete: @escaping () -> Void, onUpdate: @escaping (Prompt) -> Void) {
+    init(index: Int, prompt: Prompt, episodeDuration: Double, onDelete: @escaping () -> Void, onUpdate: @escaping (Prompt, Bool) -> Void) {
         self.index = index
         self.prompt = prompt
         self.episodeDuration = episodeDuration
@@ -1202,146 +1359,177 @@ private struct PromptRow: View {
                             HStack(spacing: 8) {
                                 Text("Prompt \(index + 1)")
                                     .font(AgoraTheme.cardTitleFont)
-                                    .foregroundColor(AgoraTheme.ink)
+                                    .foregroundStyle(AgoraTheme.ink)
                                 AgoraTag(text: positionLabel)
                             }
                             Text(question.isEmpty ? "Untitled question" : question)
                                 .font(AgoraTheme.bodyFont)
-                                .foregroundColor(AgoraTheme.ink)
+                                .foregroundStyle(AgoraTheme.ink)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
-                            Text("Ask after \(formatSeconds(timestampSeconds))")
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                            Text("Ask after \(formatEpisodeClock(timestampSeconds))")
+                                .font(AgoraTheme.footnoteFont)
+                                .foregroundStyle(AgoraTheme.inkMuted)
                         }
                         Spacer()
-                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(AgoraTheme.accent)
+                        Image(systemName: "chevron.down")
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(AgoraTheme.accentText)
+                            .rotationEffect(.degrees(isExpanded ? 180 : 0))
                             .padding(.top, 5)
+                            .accessibilityHidden(true)
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+                .accessibilityHint("Shows this prompt's timing, question, and answer")
 
                 if isExpanded {
                     Divider()
 
                     HStack {
                         Text("Prompt \(index + 1) settings")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .font(AgoraTheme.footnoteFont.weight(.semibold))
+                            .foregroundStyle(AgoraTheme.ink)
                         Spacer()
-                        Button("Delete") {
-                            onDelete()
+                        Button(role: .destructive) {
+                            showDeleteConfirmation = true
+                        } label: {
+                            Label("Delete", systemImage: "trash")
                         }
-                        .buttonStyle(AgoraOutlineButtonStyle())
+                        .buttonStyle(AgoraOutlineButtonStyle(role: .destructive))
+                        .accessibilityLabel("Delete prompt \(index + 1)")
+                        .confirmationDialog(
+                            "Delete Prompt \(index + 1)?",
+                            isPresented: $showDeleteConfirmation,
+                            titleVisibility: .visible
+                        ) {
+                            Button("Delete Prompt", role: .destructive) {
+                                commitTask?.cancel()
+                                hasPendingEdits = false
+                                AgoraHaptics.warning()
+                                onDelete()
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("This question and its expected answer are removed from this episode.")
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("Answer heard by")
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                            Text("Answer heard by \(formatEpisodeClock(timestampSeconds))")
+                                .font(AgoraTheme.footnoteFont)
+                                .foregroundStyle(AgoraTheme.inkMuted)
+                                .monospacedDigit()
                             Spacer()
                             Menu {
                                 ForEach(quickSelectTimestamps, id: \.self) { value in
-                                    Button("\(formatSeconds(value))") { timestampSeconds = value }
+                                    Button(formatEpisodeClock(value)) {
+                                        timestampSeconds = value
+                                        commitNow(animated: true)
+                                    }
                                 }
                             } label: {
                                 Text("Quick Select")
                             }
                             .buttonStyle(AgoraOutlineButtonStyle())
                         }
-                        Slider(value: $timestampSeconds, in: timestampRange, step: timestampStep)
+                        // Saved when the drag ends: committing every tick would re-sort the
+                        // list under the listener's finger.
+                        Slider(value: $timestampSeconds, in: timestampRange, step: timestampStep) { editing in
+                            isDraggingSlider = editing
+                            if !editing { commitNow(animated: true) }
+                        }
+                        .accessibilityLabel("Answer heard by")
+                        .accessibilityValue(formatEpisodeClock(timestampSeconds))
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("Extra Delay: \(Int(leadTimeSeconds))s after answer")
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                            Text("Extra delay: \(Int(leadTimeSeconds))s after answer")
+                                .font(AgoraTheme.footnoteFont)
+                                .foregroundStyle(AgoraTheme.inkMuted)
                             Spacer()
                             Menu {
                                 ForEach([0, 5, 10, 15, 20, 30], id: \.self) { step in
-                                    Button("\(step)s") { leadTimeSeconds = Double(step) }
+                                    Button("\(step)s") {
+                                        leadTimeSeconds = Double(step)
+                                        commitNow(animated: false)
+                                    }
                                 }
                             } label: {
                                 Text("Quick Select")
                             }
                             .buttonStyle(AgoraOutlineButtonStyle())
                         }
-                        Slider(value: $leadTimeSeconds, in: 0...60, step: 5)
+                        Slider(value: $leadTimeSeconds, in: 0...60, step: 5) { editing in
+                            isDraggingSlider = editing
+                            if !editing { commitNow(animated: false) }
+                        }
+                        .accessibilityLabel("Extra delay")
+                        .accessibilityValue("\(Int(leadTimeSeconds)) seconds")
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Question")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-
-                        if showFullQuestion {
-                            TextEditor(text: $question)
-                                .scrollContentBackground(.hidden)
-                                .foregroundColor(AgoraTheme.ink)
-                                .background(Color.clear)
-                                .frame(height: 130)
-                                .agoraFieldStyle()
-                        } else {
-                            TextField("Question", text: $question)
-                                .agoraFieldStyle()
-                        }
-
-                        HStack {
-                            Spacer()
-                            Button(showFullQuestion ? "Show less" : "Show more") {
-                                showFullQuestion.toggle()
-                            }
-                            .buttonStyle(AgoraOutlineButtonStyle())
-                        }
+                            .font(AgoraTheme.footnoteFont.weight(.semibold))
+                            .foregroundStyle(AgoraTheme.ink)
+                        TextField("Question", text: $question, axis: .vertical)
+                            .lineLimit(1...8)
+                            .focused($focusedField, equals: .question)
+                            .agoraFieldStyle()
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Expected Answer")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-
-                        if showFullAnswer {
-                            TextEditor(text: $expectedAnswer)
-                                .scrollContentBackground(.hidden)
-                                .foregroundColor(AgoraTheme.ink)
-                                .background(Color.clear)
-                                .frame(height: 130)
-                                .agoraFieldStyle()
-                        } else {
-                            TextField("Expected answer", text: $expectedAnswer)
-                                .agoraFieldStyle()
-                        }
-
-                        HStack {
-                            Spacer()
-                            Button(showFullAnswer ? "Show less" : "Show more") {
-                                showFullAnswer.toggle()
-                            }
-                            .buttonStyle(AgoraOutlineButtonStyle())
-                        }
+                            .font(AgoraTheme.footnoteFont.weight(.semibold))
+                            .foregroundStyle(AgoraTheme.ink)
+                        TextField("Expected answer", text: $expectedAnswer, axis: .vertical)
+                            .lineLimit(1...8)
+                            .focused($focusedField, equals: .answer)
+                            .agoraFieldStyle()
                     }
 
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(AgoraTheme.accent)
+                            .foregroundStyle(AgoraTheme.accentText)
+                            .accessibilityHidden(true)
                         Text("Changes save automatically")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .font(AgoraTheme.footnoteFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
                     }
                 }
             }
         }
-        .onChange(of: question) { _ in persistChanges() }
-        .onChange(of: expectedAnswer) { _ in persistChanges() }
-        .onChange(of: timestampSeconds) { _ in persistChanges() }
-        .onChange(of: leadTimeSeconds) { _ in persistChanges() }
+        // Text edits save after a short pause or when the field loses focus; slider
+        // changes from VoiceOver adjustments (which have no drag) save the same way.
+        .onValueChange(of: question) { _ in scheduleCommit() }
+        .onValueChange(of: expectedAnswer) { _ in scheduleCommit() }
+        .onValueChange(of: timestampSeconds) { _ in if !isDraggingSlider { scheduleCommit(animated: true) } else { hasPendingEdits = true } }
+        .onValueChange(of: leadTimeSeconds) { _ in if !isDraggingSlider { scheduleCommit() } else { hasPendingEdits = true } }
+        .onValueChange(of: focusedField) { field in
+            if field == nil { commitNow(animated: false) }
+        }
+        .onDisappear { commitNow(animated: false) }
     }
 
-    private func persistChanges() {
+    private func scheduleCommit(animated: Bool = false) {
+        hasPendingEdits = true
+        commitTask?.cancel()
+        commitTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled else { return }
+            commitNow(animated: animated)
+        }
+    }
+
+    private func commitNow(animated: Bool) {
+        commitTask?.cancel()
+        commitTask = nil
+        guard hasPendingEdits else { return }
+        hasPendingEdits = false
         let updated = Prompt(
             id: prompt.id,
             timestampSeconds: min(max(timestampSeconds, 1), max(episodeDuration, 60)),
@@ -1350,7 +1538,7 @@ private struct PromptRow: View {
             leadTimeSeconds: leadTimeSeconds,
             timingVerified: prompt.timingVerified
         )
-        onUpdate(updated)
+        onUpdate(updated, animated)
     }
 
     private var positionLabel: String {
@@ -1380,73 +1568,38 @@ private struct PromptRow: View {
         guard span > 1 else { return [r.lowerBound] }
         let step = span / 4
         return (0...4).map { i in
-            r.lowerBound + (Double(i) * step)
-        }
-    }
-
-    private func formatSeconds(_ seconds: Double) -> String {
-        let s = Int(seconds)
-        let h = s / 3600
-        let minutes = (s % 3600) / 60
-        let r = s % 60
-        if h > 0 { return String(format: "%d:%02d:%02d", h, minutes, r) }
-        let shortMinutes = s / 60
-        if shortMinutes > 0 { return String(format: "%d:%02d", shortMinutes, r) }
-        return "\(s)s"
-    }
-}
-
-private struct AdditionalPromptsCarousel: View {
-    let prompts: [Prompt]
-    let startIndex: Int
-    let episodeDuration: Double
-    let onDelete: (Prompt) -> Void
-    let onUpdate: (Prompt) -> Void
-
-    @State private var selection = 0
-
-    var body: some View {
-        AgoraCard {
-            VStack(spacing: 12) {
-                if prompts.isEmpty {
-                    Text("No additional prompts available.")
-                        .font(AgoraTheme.bodyFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                } else {
-                    TabView(selection: $selection) {
-                        ForEach(Array(prompts.enumerated()), id: \.element.id) { offset, prompt in
-                            PromptRow(
-                                index: startIndex + offset,
-                                prompt: prompt,
-                                episodeDuration: episodeDuration
-                            ) {
-                                onDelete(prompt)
-                            } onUpdate: { updated in
-                                onUpdate(updated)
-                            }
-                            .tag(offset)
-                            .padding(.horizontal, 8)
-                            .padding(.bottom, 12)
-                        }
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .always))
-                    .indexViewStyle(.page(backgroundDisplayMode: .always))
-                }
-            }
-            .padding(10)
+            (r.lowerBound + (Double(i) * step)).rounded()
         }
     }
 }
 
-private actor PlayerDurationProvider {
-    static let shared = PlayerDurationProvider()
-    private init() {}
+/// "m:ss", or "h:mm:ss" past an hour.
+private func formatEpisodeClock(_ seconds: Double) -> String {
+    guard seconds.isFinite else { return "0:00" }
+    let total = max(Int(seconds.rounded()), 0)
+    let hours = total / 3600
+    let minutes = (total % 3600) / 60
+    let remainder = total % 60
+    if hours > 0 { return String(format: "%d:%02d:%02d", hours, minutes, remainder) }
+    return String(format: "%d:%02d", minutes, remainder)
+}
 
-    var currentDuration: Double {
-        // Attempt to read duration via NotificationCenter or a shared reference if available.
-        // As a simple approximation, return a reasonable default if unknown.
-        // This can be replaced by a proper dependency injection of the player if desired.
-        return  max(PlayerDurationCache.shared.duration, 1)
+/// Accepts "1880", "1880.5", "31:20" or "1:02:03".
+private func parseEpisodeTimestamp(_ text: String) -> Double? {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return nil }
+    let parts = trimmed.split(separator: ":", omittingEmptySubsequences: false)
+    guard (1...3).contains(parts.count) else { return nil }
+    if parts.count == 1 {
+        guard let seconds = Double(trimmed), seconds.isFinite else { return nil }
+        return seconds
     }
+    var total = 0.0
+    for (offset, part) in parts.enumerated() {
+        guard let value = Double(part), value.isFinite, value >= 0 else { return nil }
+        // Minutes and seconds after the first field must stay under 60.
+        if offset > 0, value >= 60 { return nil }
+        total = total * 60 + value
+    }
+    return total
 }

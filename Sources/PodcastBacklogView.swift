@@ -77,6 +77,56 @@ private struct PodcastBacklogItem: Identifiable, Codable {
     }
 }
 
+/// Keeps the screen awake and asks iOS for extra background time while on-device
+/// AI work runs, so auto-lock doesn't suspend a long import halfway through work
+/// the listener is already paying for. Leases nest; the idle timer returns to its
+/// previous setting when the last one ends.
+@MainActor
+final class AgoraProcessingLease {
+    private static var activeCount = 0
+    private static var idleTimerWasDisabled = false
+    private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+    private var isActive = false
+
+    private init() {}
+
+    static func begin(named name: String) -> AgoraProcessingLease {
+        let lease = AgoraProcessingLease()
+        lease.start(named: name)
+        return lease
+    }
+
+    private func start(named name: String) {
+        isActive = true
+        if Self.activeCount == 0 {
+            Self.idleTimerWasDisabled = UIApplication.shared.isIdleTimerDisabled
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        Self.activeCount += 1
+        backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            // Runs on the main thread just before iOS would suspend the app; the task
+            // must end before this returns.
+            MainActor.assumeIsolated { self?.endBackgroundTask() }
+        }
+    }
+
+    func end() {
+        guard isActive else { return }
+        isActive = false
+        Self.activeCount = max(Self.activeCount - 1, 0)
+        if Self.activeCount == 0 {
+            UIApplication.shared.isIdleTimerDisabled = Self.idleTimerWasDisabled
+        }
+        endBackgroundTask()
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTaskID != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTaskID)
+        backgroundTaskID = .invalid
+    }
+}
+
 private enum PodcastTranscriptCheckpoint {
     private static func fileURL(for episodeID: UUID) -> URL? {
         guard let applicationSupport = FileManager.default.urls(
@@ -112,8 +162,14 @@ private enum PodcastTranscriptCheckpoint {
     }
 }
 
+/// One backlog per app launch. Work started here (cloud polling, on-device
+/// preparation) keeps running after the screen closes, and reopening the screen
+/// shows that same live state instead of re-reading the file and wrongly marking
+/// running items as interrupted.
 @MainActor
 private final class PodcastBacklogStore: ObservableObject {
+    static let shared = PodcastBacklogStore()
+
     @Published private(set) var items: [PodcastBacklogItem]
     @Published private(set) var isSubmitting = false
     @Published private(set) var isRefreshing = false
@@ -133,10 +189,11 @@ private final class PodcastBacklogStore: ObservableObject {
     }
 
     private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+    // Kept for the life of the app, like the shared store itself.
     private var lifecycleObservers: [NSObjectProtocol] = []
     private var forceRefreshIDs = Set<UUID>()
 
-    init() {
+    private init() {
         if let url = Self.storageURL,
            let data = try? Data(contentsOf: url),
            let saved = try? JSONDecoder().decode([PodcastBacklogItem].self, from: data) {
@@ -145,9 +202,10 @@ private final class PodcastBacklogStore: ObservableObject {
                 if item.errorMessage?.localizedCaseInsensitiveContains("application not found") == true {
                     item.errorMessage = CloudAnalysisError.backgroundServiceUnavailable
                 }
+                // Only a previous launch can leave on-device work half done.
                 if item.status.isActive, item.jobID == nil {
                     item.status = .waiting
-                    item.errorMessage = "The previous preparation was interrupted. This podcast is ready to try again."
+                    item.errorMessage = "The previous preparation was interrupted when Agora closed. This podcast is ready to try again."
                 }
                 return item
             }
@@ -156,10 +214,6 @@ private final class PodcastBacklogStore: ObservableObject {
         }
         cloudUnavailable = !CloudAnalysisClient.isConfigured
         observeAppLifecycle()
-    }
-
-    deinit {
-        lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     /// Keeps the process alive briefly after the app is backgrounded so an in-flight
@@ -205,7 +259,7 @@ private final class PodcastBacklogStore: ObservableObject {
         }
     }
     var startButtonTitle: String {
-        if cloudUnavailable { return "Prepare Remaining on This iPhone" }
+        if cloudUnavailable { return "Prepare Remaining on This Device" }
         return hasActiveJobs ? "Add Remaining to Running Backlog" : "Analyze Backlog"
     }
 
@@ -216,7 +270,7 @@ private final class PodcastBacklogStore: ObservableObject {
             cloudUnavailable = false
         } catch {
             cloudUnavailable = true
-            notice = "Cloud preparation is offline. Your backlog is saved. On-phone preparation may pause after you lock your phone or switch apps, and resumes when Agora is reopened."
+            notice = "Cloud preparation is offline. Your backlog is saved. On-device preparation may pause if you switch apps, and resumes when Agora is reopened."
         }
     }
 
@@ -533,6 +587,7 @@ private final class PodcastBacklogStore: ObservableObject {
                         $0.durationSeconds = analysis.duration
                         $0.errorMessage = nil
                     }
+                    AgoraHaptics.success()
                     CloudAnalysisClient.acknowledgeSavedAnalysis(jobID: jobID)
                 }
             } catch {
@@ -560,7 +615,7 @@ private final class PodcastBacklogStore: ObservableObject {
                     update(id) {
                         $0.errorMessage = "The cloud service is offline. This job is saved and will refresh when it returns."
                     }
-                    notice = "Cloud preparation is offline. Existing jobs are saved. On-phone preparation may pause in the background and resumes when Agora is reopened."
+                    notice = "Cloud preparation is offline. Existing jobs are saved. On-device preparation may pause in the background and resumes when Agora is reopened."
                     break
                 }
                 if message == "Analysis job not found." {
@@ -690,19 +745,23 @@ private final class PodcastBacklogStore: ObservableObject {
 
     private func prepareDirectly(ids: [UUID], episodeStore: EpisodeStore) async {
         await episodeStore.loadLibraryIfNeeded()
+        let processingLease = AgoraProcessingLease.begin(named: "Agora podcast backlog")
+        defer { processingLease.end() }
         for (offset, id) in ids.enumerated() {
-            notice = "Cloud background processing is unavailable. Preparing podcast \(offset + 1) of \(ids.count) through your connected AI. Keep Agora open for the fastest result; interrupted work is saved for retry."
+            notice = "Preparing podcast \(offset + 1) of \(ids.count) through your connected AI. Agora keeps the screen awake while it works; interrupted work is saved for retry."
             await prepareDirectly(id: id, episodeStore: episodeStore)
         }
 
         let completed = ids.filter { id in item(with: id)?.status == .complete }.count
         let failures = ids.count - completed
         if failures == 0 {
+            AgoraHaptics.success()
             notice = "Your backlog is ready. All \(completed) podcast\(completed == 1 ? " was" : "s were") prepared through your connected AI."
         } else if completed > 0 {
             notice = "Prepared \(completed) podcast\(completed == 1 ? "" : "s"). Review the \(failures) item\(failures == 1 ? "" : "s") marked Needs attention."
         } else {
-            notice = "Direct preparation could not finish. Review the message under the first podcast, then tap Analyze Backlog to retry."
+            AgoraHaptics.warning()
+            notice = "Preparation could not finish. Review the message under the first podcast, then tap Analyze Backlog to retry."
         }
     }
 
@@ -878,7 +937,7 @@ struct PodcastBacklogView: View {
     @ObservedObject var episodeStore: EpisodeStore
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var aiAccount: AIAccountStore
-    @StateObject private var backlog = PodcastBacklogStore()
+    @ObservedObject private var backlog = PodcastBacklogStore.shared
     @State private var linkDrafts = [PodcastLinkDraft()]
     @State private var showPodcastSearch = false
     @State private var showAIAccount = false
@@ -893,15 +952,23 @@ struct PodcastBacklogView: View {
             AgoraBackgroundView()
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 18) {
-                    header
+                    Text("Prepare several episodes while you do something else.")
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     introductionCard
                     addLinksCard
                     backlogControls
                     if let error = backlog.storageError {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(error).foregroundColor(AgoraTheme.ink)
-                            Button("Retry Save") { backlog.persist() }
-                                .buttonStyle(AgoraOutlineButtonStyle())
+                        AgoraCard {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Label(error, systemImage: "exclamationmark.triangle.fill")
+                                    .font(AgoraTheme.footnoteFont)
+                                    .foregroundStyle(AgoraTheme.ink)
+                                Button("Retry Save") { backlog.persist() }
+                                    .buttonStyle(AgoraOutlineButtonStyle())
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
 
@@ -931,16 +998,24 @@ struct PodcastBacklogView: View {
                                             episodeStore.deleteSavedEpisode(id: item.episodeID)
                                         }
                                         await backlog.remove(item.id)
+                                        AgoraHaptics.warning()
                                     }
                                 }
                             )
+                            .transition(.opacity)
                         }
                     }
                 }
                 .padding(16)
                 .padding(.vertical, 8)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
+                .animation(.easeInOut(duration: 0.25), value: backlog.items.map(\.id))
             }
+            .scrollDismissesKeyboard(.interactively)
         }
+        .navigationTitle("Podcast Backlog")
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             await episodeStore.loadLibraryIfNeeded()
             backlog.auditCompletedEpisodes(episodeStore: episodeStore)
@@ -1028,44 +1103,47 @@ struct PodcastBacklogView: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Podcast Backlog")
-                    .font(AgoraTheme.cardValueFont)
-                    .foregroundColor(AgoraTheme.ink)
-                Text("Prepare several episodes while you do something else.")
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
-            }
-            Spacer()
-            Button("Done") { dismiss() }
-                .buttonStyle(AgoraOutlineButtonStyle())
-        }
-    }
-
     private var introductionCard: some View {
         AgoraCard {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: backlog.isUsingDirectFallback ? "iphone.gen3" : "cloud.fill")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundColor(AgoraTheme.accent)
+                Image(systemName: introductionSymbol)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(AgoraTheme.accentText)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(backlog.isUsingDirectFallback ? "Preparing on this iPhone" : backlog.cloudUnavailable ? "Cloud backlog is offline" : "Cloud preparation continues")
+                    Text(introductionTitle)
                         .font(AgoraTheme.cardTitleFont)
-                        .foregroundColor(AgoraTheme.ink)
-                    Text(
-                        backlog.isUsingDirectFallback
-                            ? "Each episode is prepared through your connected AI. Keep Agora open for on-phone preparation; interrupted work is saved and can resume when you return."
-                            : backlog.cloudUnavailable
-                                ? "Your links and existing cloud jobs are saved. On-phone preparation may pause in the background; cloud jobs refresh when the service returns."
-                                : "Once every item says Queued or Analyzing, you may close Agora. Return later and choose any completed episode."
-                    )
-                        .font(AgoraTheme.bodyFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .foregroundStyle(AgoraTheme.ink)
+                    Text(introductionDetail)
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    private var introductionSymbol: String {
+        // "iphone" exists on iOS 16; device-generation variants need 16.1+.
+        if backlog.isUsingDirectFallback || backlog.cloudUnavailable { return "iphone" }
+        return "cloud.fill"
+    }
+
+    private var introductionTitle: String {
+        if backlog.isUsingDirectFallback { return "Preparing on this device" }
+        if !CloudAnalysisClient.isConfigured { return "Prepared on this device" }
+        return backlog.cloudUnavailable ? "Cloud backlog is offline" : "Cloud preparation continues"
+    }
+
+    private var introductionDetail: String {
+        if backlog.isUsingDirectFallback || !CloudAnalysisClient.isConfigured {
+            return "Each episode is prepared through your connected AI. Agora keeps the screen awake while it works; if you switch apps, interrupted work is saved and resumes when you return."
+        }
+        if backlog.cloudUnavailable {
+            return "Your links and existing cloud jobs are saved. On-device preparation may pause in the background; cloud jobs refresh when the service returns."
+        }
+        return "Once every item says Queued or Analyzing, you may close Agora. Return later and choose any completed episode."
     }
 
     private var addLinksCard: some View {
@@ -1073,10 +1151,12 @@ struct PodcastBacklogView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Add Podcasts")
                     .font(AgoraTheme.cardTitleFont)
-                    .foregroundColor(AgoraTheme.ink)
-                Text("Browse for episodes, or paste one episode, show, public RSS feed, or direct audio link into each slot. Copied share messages also work.")
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .foregroundStyle(AgoraTheme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Browse for episodes, or paste one link per slot: an episode, a show, a public RSS feed, or a direct audio link. Copied share messages work too.")
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Button {
                     showPodcastSearch = true
@@ -1095,26 +1175,28 @@ struct PodcastBacklogView: View {
                     VStack(alignment: .leading, spacing: 7) {
                         HStack {
                             Label("Podcast \(position)", systemImage: "waveform")
-                                .font(AgoraTheme.tagFont.weight(.semibold))
-                                .foregroundColor(AgoraTheme.inkMuted)
+                                .font(AgoraTheme.footnoteFont.weight(.semibold))
+                                .foregroundStyle(AgoraTheme.inkMuted)
                             Spacer()
                             if linkDrafts.count > 1 {
                                 Button {
                                     removeDraft(id: draft.id)
                                 } label: {
-                                    Image(systemName: "trash")
-                                        .foregroundColor(.red)
+                                    Image(systemName: "minus.circle")
+                                        .foregroundStyle(AgoraTheme.destructive)
+                                        .frame(width: 44, height: 44)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("Remove podcast \(position)")
+                                .accessibilityLabel("Remove podcast \(position) slot")
                             }
                         }
 
                         HStack(alignment: .top, spacing: 8) {
                             TextField("Paste podcast link", text: draftTextBinding(for: draft.id), axis: .vertical)
                                 .font(AgoraTheme.bodyFont)
-                                .foregroundColor(AgoraTheme.ink)
-                                .tint(AgoraTheme.accent)
+                                .foregroundStyle(AgoraTheme.ink)
+                                .tint(AgoraTheme.accentText)
                                 .keyboardType(.URL)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
@@ -1126,23 +1208,27 @@ struct PodcastBacklogView: View {
                                     clearDraft(id: draft.id)
                                 } label: {
                                     Image(systemName: "xmark.circle.fill")
-                                        .foregroundColor(AgoraTheme.inkMuted)
+                                        .foregroundStyle(AgoraTheme.inkMuted)
+                                        .frame(width: 32, height: 32)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("Clear podcast \(position) link")
                             }
                         }
                         .padding(12)
-                        .background(Color.white.opacity(0.88))
-                        .cornerRadius(14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(Color.white.opacity(0.88))
+                        )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(AgoraTheme.cardStroke, lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(AgoraTheme.ink.opacity(0.12), lineWidth: 1)
                         )
                     }
                     .padding(10)
                     .background(
-                        RoundedRectangle(cornerRadius: 16)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .fill(AgoraTheme.cardSurface.opacity(0.58))
                     )
                 }
@@ -1181,13 +1267,17 @@ struct PodcastBacklogView: View {
         }
     }
 
+    /// The system paste button reads the clipboard only when tapped, so iOS never
+    /// interrupts with an "Allow Paste?" prompt.
     private var pasteCopiedButton: some View {
-        Button {
-            pasteCopiedLinks()
-        } label: {
-            Label("Paste Copied", systemImage: "doc.on.clipboard")
+        PasteButton(payloadType: String.self) { strings in
+            let copiedText = strings.joined(separator: "\n")
+            Task { @MainActor in pasteCopiedLinks(copiedText) }
         }
-        .buttonStyle(AgoraOutlineButtonStyle())
+        .buttonBorderShape(.capsule)
+        .labelStyle(.titleAndIcon)
+        .tint(AgoraTheme.accentText)
+        .accessibilityHint("Adds podcast links you copied to the slots above")
     }
 
     private func addDraft() {
@@ -1225,11 +1315,7 @@ struct PodcastBacklogView: View {
         requestAnalysis()
     }
 
-    private func pasteCopiedLinks() {
-        guard let copiedText = UIPasteboard.general.string else {
-            backlog.notice = "Copy a podcast link first, then tap Paste Copied."
-            return
-        }
+    private func pasteCopiedLinks(_ copiedText: String) {
         let urls = PodcastSourceParser.urls(in: copiedText)
         guard !urls.isEmpty else {
             backlog.notice = "The clipboard does not contain a supported podcast link."
@@ -1252,6 +1338,7 @@ struct PodcastBacklogView: View {
         })
         linkDrafts = filled.isEmpty ? [PodcastLinkDraft()] : filled
         backlog.notice = "Pasted \(accepted.count) podcast link\(accepted.count == 1 ? "" : "s"). Tap Add & Analyze when ready."
+        AgoraHaptics.success()
     }
 
     private func removeDraft(id: UUID) {
@@ -1269,13 +1356,19 @@ struct PodcastBacklogView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("\(backlog.completedCount) ready · \(backlog.activeCount) working · \(backlog.waitingCount) waiting")
                             .font(AgoraTheme.cardTitleFont)
-                            .foregroundColor(AgoraTheme.ink)
-                        Text(backlog.notice.isEmpty ? "The strongest final AI review is used for every episode." : backlog.notice)
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .foregroundStyle(AgoraTheme.ink)
+                        Text(backlog.notice.isEmpty ? "Add episodes above and they're analyzed one after another, each with the same full-quality review as a single import." : backlog.notice)
+                            .font(AgoraTheme.footnoteFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .accessibilityElement(children: .combine)
                     Spacer()
-                    if backlog.isRefreshing { ProgressView() }
+                    if backlog.isRefreshing {
+                        ProgressView()
+                            .tint(AgoraTheme.accentText)
+                            .accessibilityLabel("Refreshing")
+                    }
                 }
 
                 if !aiAccount.isConnected && !aiAccount.canStartFreeCredits {
@@ -1291,8 +1384,9 @@ struct PodcastBacklogView: View {
 
                 if backlog.failedCount > 0 {
                     Text("\(backlog.failedCount) podcast\(backlog.failedCount == 1 ? " needs" : "s need") attention. Retry from its card without restarting completed work.")
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1303,14 +1397,15 @@ struct PodcastBacklogView: View {
         AgoraCard {
             VStack(spacing: 10) {
                 Image(systemName: "text.badge.plus")
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundColor(AgoraTheme.accent)
+                    .font(.title.weight(.semibold))
+                    .foregroundStyle(AgoraTheme.accentText)
+                    .accessibilityHidden(true)
                 Text("Your backlog is empty")
                     .font(AgoraTheme.cardTitleFont)
-                    .foregroundColor(AgoraTheme.ink)
+                    .foregroundStyle(AgoraTheme.ink)
                 Text("Add several podcast links above, then start them with one button.")
                     .font(AgoraTheme.bodyFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .foregroundStyle(AgoraTheme.inkMuted)
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
@@ -1326,6 +1421,8 @@ private struct PodcastBacklogRow: View {
     let onReanalyze: () -> Void
     let onRemove: () -> Void
 
+    @State private var confirmRemoval = false
+
     var body: some View {
         AgoraCard {
             VStack(alignment: .leading, spacing: 10) {
@@ -1334,75 +1431,117 @@ private struct PodcastBacklogRow: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.displayTitle)
                             .font(AgoraTheme.cardTitleFont)
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
                         Text(item.status.title)
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(item.status == .failed ? Color.red : AgoraTheme.accent)
+                            .font(AgoraTheme.footnoteFont.weight(.semibold))
+                            .foregroundStyle(item.status == .failed ? AgoraTheme.destructive : AgoraTheme.accentText)
+                        if let sourceLabel {
+                            Text(sourceLabel)
+                                .font(AgoraTheme.footnoteFont)
+                                .foregroundStyle(AgoraTheme.inkMuted)
+                                .lineLimit(1)
+                        }
                     }
+                    .accessibilityElement(children: .combine)
                     Spacer()
                     if isSelected { AgoraTag(text: "Selected") }
                 }
-
-                Text(item.sourceURL.absoluteString)
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
-                    .lineLimit(2)
 
                 if let error = item.errorMessage, !error.isEmpty {
                     AgoraExpandableText(
                         text: error,
                         collapsedLineLimit: 2,
                         expansionThreshold: 120,
-                        font: AgoraTheme.tagFont,
+                        font: AgoraTheme.footnoteFont,
                         color: AgoraTheme.inkMuted
                     )
                 }
 
-                HStack {
-                    if item.status == .complete {
-                        Button(isSelected ? "Currently Selected" : "Use This Episode", action: onUse)
-                            .buttonStyle(AgoraPillButtonStyle())
-                            .disabled(isSelected)
-                    } else if item.status == .failed {
-                        Button("Retry", action: onRetry)
-                            .buttonStyle(AgoraOutlineButtonStyle())
-                    }
-                    Spacer()
-                    if !isSelected {
-                        Button(role: .destructive, action: onRemove) {
-                            Label(item.status.isActive ? "Cancel & Remove" : "Remove", systemImage: "trash")
-                        }
-                        .disabled(item.status.isActive && item.jobID == nil)
-                        .font(AgoraTheme.buttonFont)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { actionButtons }
+                    VStack(alignment: .leading, spacing: 10) { actionButtons }
                 }
 
                 if item.status.isActive, item.jobID != nil {
                     Text("Cancel stops further cloud work. AI usage already processed may still be charged by your provider.")
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
-                }
-
-                if item.status == .complete {
-                    HStack {
-                        Button("Reanalyze", action: onReanalyze)
-                            .buttonStyle(AgoraOutlineButtonStyle())
-                        Spacer()
-                    }
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
     }
 
     @ViewBuilder
+    private var actionButtons: some View {
+        if item.status == .complete {
+            Button(isSelected ? "Currently Selected" : "Use This Episode", action: onUse)
+                .buttonStyle(AgoraPillButtonStyle())
+                .disabled(isSelected)
+            Button("Reanalyze", action: onReanalyze)
+                .buttonStyle(AgoraOutlineButtonStyle())
+        } else if item.status == .failed {
+            Button("Retry", action: onRetry)
+                .buttonStyle(AgoraOutlineButtonStyle())
+        }
+        if !isSelected {
+            Button(role: .destructive) {
+                confirmRemoval = true
+            } label: {
+                Label(removalTitle, systemImage: "trash")
+            }
+            .buttonStyle(AgoraOutlineButtonStyle(role: .destructive))
+            .disabled(item.status.isActive && item.jobID == nil)
+            .confirmationDialog(removalQuestion, isPresented: $confirmRemoval, titleVisibility: .visible) {
+                Button(removalTitle, role: .destructive, action: onRemove)
+                Button("Keep", role: .cancel) {}
+            } message: {
+                Text(removalMessage)
+            }
+        }
+    }
+
+    /// Completed items hold a saved episode, so removing one deletes it.
+    private var removalTitle: String {
+        if item.status == .complete { return "Delete Episode" }
+        return item.status.isActive ? "Cancel & Remove" : "Remove"
+    }
+
+    private var removalQuestion: String {
+        if item.status == .complete { return "Delete \u{201C}\(item.displayTitle)\u{201D}?" }
+        if item.status.isActive { return "Cancel and remove this episode?" }
+        return "Remove this episode from the backlog?"
+    }
+
+    private var removalMessage: String {
+        if item.status == .complete {
+            return "Its transcript, prompts, and answers are removed from this device."
+        }
+        if item.status.isActive {
+            return "Cloud work on it stops. AI usage already processed may still be charged by your provider."
+        }
+        return "Its link and any saved transcript progress are removed. You can add it again later."
+    }
+
+    /// Where the episode came from, shown only when the title doesn't already say so.
+    private var sourceLabel: String? {
+        guard let host = item.sourceURL.host?.replacingOccurrences(of: "www.", with: ""),
+              !host.isEmpty,
+              item.displayTitle != item.sourceURL.host else { return nil }
+        return "From \(host)"
+    }
+
+    @ViewBuilder
     private var statusIcon: some View {
         if item.status.isActive {
             ProgressView()
-                .tint(AgoraTheme.accent)
+                .tint(AgoraTheme.accentText)
+                .accessibilityHidden(true)
         } else {
             Image(systemName: item.status == .complete ? "checkmark.circle.fill" : item.status == .failed ? "exclamationmark.triangle.fill" : "clock.fill")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundColor(item.status == .failed ? .red : AgoraTheme.accent)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(item.status == .failed ? AgoraTheme.destructive : AgoraTheme.accentText)
+                .accessibilityHidden(true)
         }
     }
 }
