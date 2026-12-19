@@ -1,9 +1,14 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct InteractivePromptView: View {
     let prompt: Prompt
     @ObservedObject var viewModel: PlayerViewModel
     @ObservedObject var pointsStore: PointsStore
+    @Environment(\.openURL) private var openURL
+    @FocusState private var answerFieldFocused: Bool
 
     var body: some View {
         AgoraCard {
@@ -12,7 +17,7 @@ struct InteractivePromptView: View {
                     if let position = viewModel.activePromptPosition {
                         Text("\(position.number)")
                             .font(AgoraTheme.cardTitleFont)
-                            .foregroundColor(AgoraTheme.inkOnAccent)
+                            .foregroundStyle(AgoraTheme.inkOnAccent)
                             .frame(width: 26, height: 26)
                             .background(Circle().fill(promptAccentGradient))
                             .accessibilityLabel("Question \(position.number) of \(position.total)")
@@ -20,7 +25,8 @@ struct InteractivePromptView: View {
 
                     Text("Agora Check-In")
                         .font(AgoraTheme.cardTitleFont)
-                        .foregroundColor(AgoraTheme.ink)
+                        .foregroundStyle(AgoraTheme.ink)
+                        .accessibilityAddTraits(.isHeader)
 
                     Spacer()
 
@@ -29,85 +35,69 @@ struct InteractivePromptView: View {
 
                 Text(prompt.question)
                     .font(AgoraTheme.bodyFont)
-                    .foregroundColor(AgoraTheme.ink)
+                    .foregroundStyle(AgoraTheme.ink)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Your Response")
                         .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .foregroundStyle(AgoraTheme.inkMuted)
 
                     TextEditor(text: $viewModel.answerText)
+                        .focused($answerFieldFocused)
                         .scrollContentBackground(.hidden)
-                        .foregroundColor(AgoraTheme.ink)
-                        .background(Color.clear)
-                        .frame(height: 120)
+                        .foregroundStyle(AgoraTheme.ink)
+                        .frame(minHeight: 120)
                         .padding(10)
-                        .background(Color.white.opacity(0.8))
-                        .cornerRadius(16)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(Color.white.opacity(0.8))
+                        )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 16)
-                                .stroke(AgoraTheme.cardStroke, lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(
+                                    viewModel.isDictating ? promptAccent : AgoraTheme.ink.opacity(0.12),
+                                    lineWidth: viewModel.isDictating ? 2 : 1
+                                )
                         )
                         .disabled(
                             viewModel.drivingModeEnabled
                                 && (viewModel.drivingPromptState == .listening
                                     || viewModel.drivingPromptState == .submitting)
                         )
+                        .accessibilityLabel("Your response")
                 }
 
                 if viewModel.drivingModeEnabled {
                     VStack(spacing: 10) {
                         HStack(spacing: 8) {
                             Image(systemName: handsFreeStatusIcon)
-                                .foregroundColor(promptAccent)
+                                .foregroundStyle(promptAccent)
+                                .accessibilityHidden(true)
                             Text("Complete Hands-Free")
                                 .font(AgoraTheme.cardTitleFont)
-                                .foregroundColor(AgoraTheme.ink)
+                                .foregroundStyle(AgoraTheme.ink)
                         }
 
                         if !viewModel.drivingStatusText.isEmpty {
                             Text(viewModel.drivingStatusText)
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                                .font(AgoraTheme.footnoteFont)
+                                .foregroundStyle(AgoraTheme.inkMuted)
+                                .multilineTextAlignment(.center)
                         }
 
                         if viewModel.drivingPromptState == .listening {
                             VStack(spacing: 6) {
-                                GeometryReader { geometry in
-                                    ZStack(alignment: .leading) {
-                                        Capsule()
-                                            .fill(AgoraTheme.inkMuted.opacity(0.14))
-                                        Capsule()
-                                            .fill(promptAccentGradient)
-                                            .frame(
-                                                width: max(
-                                                    8,
-                                                    geometry.size.width * viewModel.speechManager.inputLevel
-                                                )
-                                            )
-                                    }
-                                }
-                                .frame(height: 8)
-                                .animation(
-                                    .linear(duration: 0.08),
-                                    value: viewModel.speechManager.inputLevel
-                                )
-                                .accessibilityLabel("Microphone input level")
-                                .accessibilityValue(
-                                    viewModel.speechManager.hasDetectedVoice
-                                        ? "Voice detected"
-                                        : "Waiting for speech"
-                                )
+                                MicrophoneLevelMeter(monitor: viewModel.microphoneLevel, fill: promptAccentGradient)
 
                                 Text(
                                     viewModel.speechManager.hasDetectedVoice
                                         ? "Voice detected. Submit is automatic when you finish."
                                         : "Start speaking when you are ready."
                                 )
-                                .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                                .font(AgoraTheme.footnoteFont)
+                                .foregroundStyle(AgoraTheme.inkMuted)
                             }
                             .transition(.opacity)
                         }
@@ -132,7 +122,7 @@ struct InteractivePromptView: View {
                             } label: {
                                 Image(systemName: isHandsFreeListening ? "stop.fill" : "mic.fill")
                                     .font(.system(size: 34, weight: .bold))
-                                    .foregroundColor(AgoraTheme.inkOnAccent)
+                                    .foregroundStyle(AgoraTheme.inkOnAccent)
                                     .frame(width: 110, height: 110)
                                     .background(Circle().fill(promptAccentGradient))
                                     .shadow(color: AgoraTheme.shadow, radius: 10, x: 0, y: 6)
@@ -146,17 +136,54 @@ struct InteractivePromptView: View {
                         }
                     }
                 } else {
-                    HStack(spacing: 12) {
-                        Button(viewModel.speechManager.isRecording ? "Stop" : "Speak") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            answerFieldFocused = false
                             viewModel.toggleRecording()
+                        } label: {
+                            Label(
+                                viewModel.isDictating ? "Stop Speaking" : "Speak Your Answer",
+                                systemImage: viewModel.isDictating ? "stop.fill" : "mic.fill"
+                            )
+                            .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(AgoraOutlineButtonStyle())
+                        .accessibilityHint(
+                            viewModel.isDictating
+                                ? "Stops listening and keeps what you said in your response"
+                                : "Adds what you say to your response"
+                        )
 
-                        Button("Use Transcript") {
-                            viewModel.answerText = viewModel.speechManager.transcript
+                        if viewModel.isDictating {
+                            HStack(spacing: 8) {
+                                Image(systemName: "waveform")
+                                    .foregroundStyle(promptAccent)
+                                    .accessibilityHidden(true)
+                                MicrophoneLevelMeter(monitor: viewModel.microphoneLevel, fill: promptAccentGradient)
+                            }
+                            .transition(.opacity)
                         }
-                        .buttonStyle(AgoraOutlineButtonStyle())
+
+                        if !viewModel.voiceInputMessage.isEmpty {
+                            Text(viewModel.voiceInputMessage)
+                                .font(AgoraTheme.footnoteFont)
+                                .foregroundStyle(AgoraTheme.destructive)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            #if canImport(UIKit)
+                            if viewModel.voiceInputNeedsSettings {
+                                Button("Open Settings") {
+                                    guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                                    openURL(url)
+                                }
+                                .font(AgoraTheme.footnoteFont.weight(.semibold))
+                                .foregroundStyle(AgoraTheme.accentText)
+                                .agoraMinimumTapTarget()
+                            }
+                            #endif
+                        }
                     }
+                    .animation(.easeInOut(duration: 0.2), value: viewModel.isDictating)
                 }
 
                 if viewModel.isEvaluating {
@@ -169,24 +196,26 @@ struct InteractivePromptView: View {
                         HStack {
                             Text("Score")
                                 .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                                .foregroundStyle(AgoraTheme.inkMuted)
 
                             Spacer()
 
                             Text("\(viewModel.lastScore)/100")
                                 .font(AgoraTheme.cardTitleFont)
-                                .foregroundColor(AgoraTheme.ink)
+                                .foregroundStyle(AgoraTheme.ink)
                         }
+                        .accessibilityElement(children: .combine)
 
                         HStack {
                             Text("Grade \(viewModel.lastGrade.rawValue)")
                                 .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                                .foregroundStyle(AgoraTheme.inkMuted)
                             Spacer()
                             Text("\(viewModel.lastAwardedPoints) Agora Points earned")
                                 .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                                .foregroundStyle(AgoraTheme.inkMuted)
                         }
+                        .accessibilityElement(children: .combine)
 
                         AgoraExpandableText(
                             text: viewModel.feedbackText,
@@ -199,7 +228,7 @@ struct InteractivePromptView: View {
 
                             Text("Podcast-supported answer")
                                 .font(AgoraTheme.tagFont)
-                                .foregroundColor(AgoraTheme.inkMuted)
+                                .foregroundStyle(AgoraTheme.inkMuted)
                             AgoraExpandableText(
                                 text: prompt.expectedAnswer,
                                 collapsedLineLimit: 5,
@@ -213,6 +242,7 @@ struct InteractivePromptView: View {
 
                 HStack(spacing: 12) {
                     Button("Submit") {
+                        answerFieldFocused = false
                         Task {
                             await viewModel.submitAnswer(pointsStore: pointsStore)
                         }
@@ -225,14 +255,16 @@ struct InteractivePromptView: View {
                     )
 
                     Button("Continue") {
+                        answerFieldFocused = false
                         viewModel.continuePlayback()
                     }
                     .buttonStyle(AgoraOutlineButtonStyle())
+                    .accessibilityHint("Saves your response and resumes the podcast")
                 }
             }
         }
         .padding(.horizontal, 16)
-        .onChange(of: viewModel.answerText) { _ in
+        .onValueChange(of: viewModel.answerText) { _ in
             viewModel.activeAnswerDidChange()
         }
     }
@@ -260,5 +292,29 @@ struct InteractivePromptView: View {
 
     private var isHandsFreeListening: Bool {
         viewModel.drivingPromptState == .listening
+    }
+}
+
+/// The live microphone meter. It observes only the level monitor, so it can move
+/// many times a second without redrawing the rest of the check-in.
+private struct MicrophoneLevelMeter: View {
+    @ObservedObject var monitor: MicrophoneLevelMonitor
+    let fill: LinearGradient
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(AgoraTheme.inkMuted.opacity(0.14))
+                Capsule()
+                    .fill(fill)
+                    .frame(width: max(8, geometry.size.width * monitor.level))
+            }
+        }
+        .frame(height: 8)
+        .animation(.linear(duration: 0.08), value: monitor.level)
+        .accessibilityElement()
+        .accessibilityLabel("Microphone input level")
+        .accessibilityValue(monitor.hasDetectedVoice ? "Voice detected" : "Waiting for speech")
     }
 }

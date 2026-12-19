@@ -5,7 +5,12 @@ extension Notification.Name {
     static let audioDurationUpdated = Notification.Name("AudioDurationUpdated")
 }
 
+@MainActor
 final class AudioPlayerManager: ObservableObject {
+    /// How often the playback position is published. Fine enough for the slider and
+    /// check-in timing, coarse enough to keep redraws and battery use low.
+    static let timeUpdateInterval = 0.25
+
     @Published private(set) var isPlaying = false
     @Published private(set) var currentTime: Double = 0
     @Published private(set) var duration: Double = 0
@@ -13,213 +18,178 @@ final class AudioPlayerManager: ObservableObject {
     @Published private(set) var playbackError: String?
     @Published private(set) var loadedURL: URL?
 
-    private var itemFailureObserver: NSObjectProtocol?
-    private var playbackEndedObserver: NSObjectProtocol?
+    /// Sends the landing position after a seek finishes, so Now Playing can resync once.
+    let seekCompleted = PassthroughSubject<Double, Never>()
+
     private var player: AVPlayer?
     private var timeObserver: Any?
-    private var bufferEmptyObserver: NSKeyValueObservation?
-    private var likelyToKeepUpObserver: NSKeyValueObservation?
-    private var statusObserver: NSKeyValueObservation?
-    private var timeControlObserver: NSKeyValueObservation?
-    private var interruptionObserver: NSObjectProtocol?
+    private var itemObservers = Set<AnyCancellable>()
+    private var sessionObservers = Set<AnyCancellable>()
     private var wasPlayingBeforeInterruption = false
-    private var systemPausedWhilePlaying = false
+    /// When the system (not the listener) last paused playback, such as a stall or a call.
+    private var systemPausedAt: Date?
     private var loadGeneration = 0
+    private var seekGeneration = 0
+    private var isSeeking = false
+    /// A seek requested before the item can seek; applied as soon as it is ready.
+    private var pendingSeek: Double?
     private(set) var playbackIsHeld = false
 
-    private func configureAudioSession() {
-        #if os(iOS)
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [])
-            try session.setActive(true, options: [])
-        } catch {
-            // Failed to set audio session; playback may be muted by silent switch
-        }
-        #endif
+    init() {
+        observeAudioSession()
     }
 
-    private func removeTimeObserver() {
-        if let timeObserver, let player {
-            player.removeTimeObserver(timeObserver)
-            self.timeObserver = nil
-        }
-    }
+    // MARK: - Loading
 
     func load(url: URL) {
         loadGeneration += 1
         let generation = loadGeneration
 
-        // Reset any existing state
         pause()
         removeTimeObserver()
-
-        // Detach and release any existing player item and observer
-        if let _ = player?.currentItem {
-            player?.replaceCurrentItem(with: nil)
-        }
+        player?.replaceCurrentItem(with: nil)
         player = nil
-        if let token = itemFailureObserver {
-            NotificationCenter.default.removeObserver(token)
-            itemFailureObserver = nil
-        }
-        if let token = playbackEndedObserver {
-            NotificationCenter.default.removeObserver(token)
-            playbackEndedObserver = nil
-        }
-        bufferEmptyObserver = nil
-        likelyToKeepUpObserver = nil
-        statusObserver = nil
-        timeControlObserver = nil
-        if let token = interruptionObserver {
-            NotificationCenter.default.removeObserver(token)
-            interruptionObserver = nil
-        }
+        itemObservers.removeAll()
         wasPlayingBeforeInterruption = false
+        systemPausedAt = nil
         playbackIsHeld = false
+        seekGeneration += 1
+        isSeeking = false
+        pendingSeek = nil
 
-        // Clear published state so UI resets
         isPlaying = false
         currentTime = 0
         duration = 0
-        isBuffering = false
         playbackError = nil
         loadedURL = nil
 
-        // Create and assign a new player for the provided URL (simple, stable path)
         let item = AVPlayerItem(url: url)
         isBuffering = true
 
-        // Observe buffering state
-        bufferEmptyObserver = item.observe(\.isPlaybackBufferEmpty, options: [.new]) { [weak self] _, change in
-            guard let self else { return }
-            let bufferEmpty = change.newValue ?? false
-            guard bufferEmpty else { return }
-            DispatchQueue.main.async {
-                guard self.loadGeneration == generation else { return }
-                self.isBuffering = true
-            }
-        }
-        likelyToKeepUpObserver = item.observe(\.isPlaybackLikelyToKeepUp, options: [.new]) { [weak self] _, change in
-            guard let self else { return }
-            DispatchQueue.main.async {
-                guard self.loadGeneration == generation else { return }
-                self.isBuffering = true != (change.newValue ?? false)
-            }
-        }
-        statusObserver = item.observe(\.status, options: [.new]) { [weak self] _, _ in
-            guard let self else { return }
-            DispatchQueue.main.async {
-                guard self.loadGeneration == generation else { return }
-                if item.status == .readyToPlay {
-                    self.isBuffering = false
+        item.publisher(for: \.status)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak item] status in
+                guard let self, let item, self.loadGeneration == generation else { return }
+                switch status {
+                case .readyToPlay:
+                    self.isBuffering = self.player?.timeControlStatus == .waitingToPlayAtSpecifiedRate
                     self.playbackError = nil
-                    let loadedDuration = item.duration.seconds
-                    if loadedDuration.isFinite, loadedDuration > 0 {
-                        self.duration = loadedDuration
-                        NotificationCenter.default.post(
-                            name: .audioDurationUpdated,
-                            object: nil,
-                            userInfo: ["duration": loadedDuration]
-                        )
+                    self.updateDuration(item.duration.seconds)
+                    if let pending = self.pendingSeek {
+                        self.pendingSeek = nil
+                        self.seek(to: pending)
                     }
-                } else if item.status == .failed {
+                case .failed:
                     self.isBuffering = false
                     self.isPlaying = false
-                    self.playbackError = item.error?.localizedDescription ?? "This podcast audio could not be loaded."
+                    self.playbackError = Self.listenerMessage(for: item.error)
+                default:
+                    break
                 }
             }
-        }
+            .store(in: &itemObservers)
+
+        // Streams can report their length after they become ready.
+        item.publisher(for: \.duration)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] time in
+                guard let self, self.loadGeneration == generation else { return }
+                self.updateDuration(time.seconds)
+            }
+            .store(in: &itemObservers)
 
         let newPlayer = AVPlayer(playerItem: item)
         newPlayer.automaticallyWaitsToMinimizeStalling = true
-        newPlayer.seek(to: .zero)
+
         // Keep isPlaying truthful when the system pauses audio (route changes, stalls),
-        // so the Play button never needs a second tap to recover.
-        timeControlObserver = newPlayer.observe(\.timeControlStatus, options: [.new]) { [weak self] observedPlayer, _ in
-            DispatchQueue.main.async {
-                guard let self, self.loadGeneration == generation, self.player === observedPlayer else { return }
-                if observedPlayer.timeControlStatus == .paused, self.isPlaying {
-                    self.systemPausedWhilePlaying = true
-                    self.isPlaying = false
+        // so the Play button never needs a second tap to recover. Buffering is shown only
+        // while the player is actually waiting to play, never while it is paused.
+        newPlayer.publisher(for: \.timeControlStatus)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak newPlayer] status in
+                guard let self, let newPlayer, self.loadGeneration == generation, self.player === newPlayer else { return }
+                switch status {
+                case .playing:
+                    self.isBuffering = false
+                    self.playbackError = nil
+                case .waitingToPlayAtSpecifiedRate:
+                    self.isBuffering = newPlayer.reasonForWaitingToPlay != .noItemToPlay
+                case .paused:
+                    if newPlayer.currentItem?.status != .unknown {
+                        self.isBuffering = false
+                    }
+                    if self.isPlaying {
+                        self.systemPausedAt = Date()
+                        self.isPlaying = false
+                    }
+                @unknown default:
+                    break
                 }
             }
-        }
+            .store(in: &itemObservers)
+
         player = newPlayer
         loadedURL = url
 
-        #if os(iOS)
-        interruptionObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
-            guard let self else { return }
-            guard let info = note.userInfo,
-                  let typeValue = info[AVAudioSessionInterruptionTypeKey] as? UInt,
-                  let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
-            switch type {
-            case .began:
-                self.wasPlayingBeforeInterruption = (self.isPlaying || self.systemPausedWhilePlaying) && !self.playbackIsHeld
-                self.pause()
-            case .ended:
-                if let optionsValue = info[AVAudioSessionInterruptionOptionKey] as? UInt {
-                    let options = AVAudioSession.InterruptionOptions(rawValue: optionsValue)
-                    if options.contains(.shouldResume),
-                       self.wasPlayingBeforeInterruption,
-                       !self.playbackIsHeld {
-                        self.play()
-                    }
+        NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime, object: item)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] note in
+                guard let self, self.loadGeneration == generation else { return }
+                let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+                self.playbackError = Self.listenerMessage(for: error)
+                self.isPlaying = false
+                self.isBuffering = false
+            }
+            .store(in: &itemObservers)
+
+        NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: item)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.loadGeneration == generation else { return }
+                self.isPlaying = false
+                self.systemPausedAt = nil
+                self.isBuffering = false
+                if self.duration.isFinite, self.duration > 0 {
+                    self.currentTime = self.duration
                 }
-                self.wasPlayingBeforeInterruption = false
-            @unknown default:
-                break
             }
-        }
-        #endif
+            .store(in: &itemObservers)
 
-        // Optional: observe failures to aid debugging
-        itemFailureObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] note in
-            if let err = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error {
-                self?.playbackError = err.localizedDescription
-            } else {
-                self?.playbackError = "Playback stopped before the episode finished."
-            }
-            self?.isPlaying = false
-            self?.isBuffering = false
-        }
-        playbackEndedObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            guard let self else { return }
-            self.isPlaying = false
-            self.systemPausedWhilePlaying = false
-            self.isBuffering = false
-            if self.duration.isFinite, self.duration > 0 {
-                self.currentTime = self.duration
-            }
-        }
-
-        // Start observing time updates for UI
         observeTime()
     }
 
+    /// Rebuilds a stream that failed (a dropped connection, a tunnel) at the listener's
+    /// place. It does not start playback; callers decide whether a check-in is holding it.
+    func reloadAfterError() {
+        guard let url = loadedURL else { return }
+        let resumeAt = currentTime
+        let held = playbackIsHeld
+        load(url: url)
+        playbackIsHeld = held
+        seek(to: resumeAt)
+    }
+
+    // MARK: - Transport
+
     func play() {
         guard !playbackIsHeld else { return }
-        if player?.currentItem?.status == .failed, let url = loadedURL {
+        if loadedURL != nil, player?.currentItem?.status == .failed || playbackError != nil {
             // A failed item never plays again; reload it at the same position.
-            let resumeAt = currentTime
-            load(url: url)
-            seek(to: resumeAt)
+            reloadAfterError()
         }
         guard let player else { return }
         configureAudioSession()
         if duration.isFinite, duration > 0, currentTime >= duration - 0.5 {
-            player.seek(to: .zero)
-            currentTime = 0
+            seek(to: 0)
         }
         player.play()
-        systemPausedWhilePlaying = false
+        systemPausedAt = nil
         isPlaying = true
     }
 
     func pause() {
         player?.pause()
-        systemPausedWhilePlaying = false
+        systemPausedAt = nil
         isPlaying = false
     }
 
@@ -237,35 +207,148 @@ final class AudioPlayerManager: ObservableObject {
         let boundedSeconds = duration.isFinite && duration > 0
             ? min(nonnegativeSeconds, duration)
             : nonnegativeSeconds
-        let time = CMTime(seconds: boundedSeconds, preferredTimescale: 600)
         currentTime = boundedSeconds
-        player?.seek(to: time)
-    }
 
-    private func observeTime() {
-        guard let player else { return }
-        let interval = CMTime(seconds: 0.1, preferredTimescale: 1000)
-        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            guard let self else { return }
-            currentTime = time.seconds
-            if let durationSeconds = self.player?.currentItem?.duration.seconds, durationSeconds.isFinite {
-                if duration != durationSeconds {
-                    duration = durationSeconds
-                    NotificationCenter.default.post(name: .audioDurationUpdated, object: nil, userInfo: ["duration": durationSeconds])
-                } else {
-                    duration = durationSeconds
+        guard let player, player.currentItem?.status == .readyToPlay else {
+            pendingSeek = boundedSeconds
+            return
+        }
+        pendingSeek = nil
+        seekGeneration += 1
+        let generation = seekGeneration
+        isSeeking = true
+        let time = CMTime(seconds: boundedSeconds, preferredTimescale: 600)
+        // Until the seek lands, periodic ticks still report the old position; ignoring
+        // them keeps the slider from jumping back after the listener lets go.
+        player.seek(to: time) { [weak self] finished in
+            Task { @MainActor [weak self] in
+                guard let self, self.seekGeneration == generation else { return }
+                self.isSeeking = false
+                if finished, let landed = self.player?.currentTime().seconds, landed.isFinite {
+                    self.currentTime = landed
                 }
+                self.seekCompleted.send(self.currentTime)
             }
         }
     }
 
-    deinit {
-        bufferEmptyObserver = nil
-        likelyToKeepUpObserver = nil
-        statusObserver = nil
-        if let token = itemFailureObserver { NotificationCenter.default.removeObserver(token) }
-        if let token = playbackEndedObserver { NotificationCenter.default.removeObserver(token) }
-        if let token = interruptionObserver { NotificationCenter.default.removeObserver(token) }
-        removeTimeObserver()
+    // MARK: - Observation
+
+    private func observeTime() {
+        guard let player else { return }
+        let interval = CMTime(seconds: Self.timeUpdateInterval, preferredTimescale: 600)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            let seconds = time.seconds
+            MainActor.assumeIsolated {
+                self?.handleTick(seconds)
+            }
+        }
+    }
+
+    private func handleTick(_ seconds: Double) {
+        guard !isSeeking, seconds.isFinite else { return }
+        if currentTime != seconds {
+            currentTime = seconds
+        }
+        if let itemDuration = player?.currentItem?.duration.seconds {
+            updateDuration(itemDuration)
+        }
+    }
+
+    private func updateDuration(_ seconds: Double) {
+        guard seconds.isFinite, seconds > 0, seconds != duration else { return }
+        duration = seconds
+        NotificationCenter.default.post(
+            name: .audioDurationUpdated,
+            object: nil,
+            userInfo: ["duration": seconds]
+        )
+    }
+
+    private func removeTimeObserver() {
+        if let timeObserver, let player {
+            player.removeTimeObserver(timeObserver)
+        }
+        timeObserver = nil
+    }
+
+    private func observeAudioSession() {
+        #if os(iOS)
+        NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] note in self?.handleInterruption(note) }
+            .store(in: &sessionObservers)
+        NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] note in self?.handleRouteChange(note) }
+            .store(in: &sessionObservers)
+        #endif
+    }
+
+    #if os(iOS)
+    private func handleInterruption(_ note: Notification) {
+        guard player != nil,
+              let info = note.userInfo,
+              let typeValue = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
+        switch type {
+        case .began:
+            wasPlayingBeforeInterruption = (isPlaying || wasJustPausedBySystem) && !playbackIsHeld
+            pause()
+        case .ended:
+            if let optionsValue = info[AVAudioSessionInterruptionOptionKey] as? UInt {
+                let options = AVAudioSession.InterruptionOptions(rawValue: optionsValue)
+                if options.contains(.shouldResume), wasPlayingBeforeInterruption, !playbackIsHeld {
+                    play()
+                }
+            }
+            wasPlayingBeforeInterruption = false
+        @unknown default:
+            break
+        }
+    }
+
+    private func handleRouteChange(_ note: Notification) {
+        guard let value = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+              AVAudioSession.RouteChangeReason(rawValue: value) == .oldDeviceUnavailable else { return }
+        // Headphones or the car disconnected: stay paused, and never resume later
+        // (for example after a phone call) out of the iPhone speaker.
+        wasPlayingBeforeInterruption = false
+        if isPlaying || systemPausedAt != nil {
+            pause()
+        }
+    }
+    #endif
+
+    /// The system's own pause counts as "was playing" only for a moment, so an old
+    /// stall or headphone removal can't make a later interruption resume playback.
+    private var wasJustPausedBySystem: Bool {
+        guard let systemPausedAt else { return false }
+        return Date().timeIntervalSince(systemPausedAt) < 1.5
+    }
+
+    private func configureAudioSession() {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        do {
+            // Spoken-audio mode lets navigation prompts pause the podcast instead of
+            // talking over it, and matches the mode used for read-aloud check-ins.
+            if session.category != .playback || session.mode != .spokenAudio {
+                try session.setCategory(.playback, mode: .spokenAudio, options: [])
+            }
+            try session.setActive(true, options: [])
+        } catch {
+            // Playback still starts; the silent switch may mute it.
+        }
+        #endif
+    }
+
+    private static func listenerMessage(for error: Error?) -> String {
+        let nsError = error as NSError?
+        let underlying = nsError?.userInfo[NSUnderlyingErrorKey] as? NSError
+        if nsError?.domain == NSURLErrorDomain || underlying?.domain == NSURLErrorDomain {
+            return "The audio connection was lost. Check your internet connection, then tap Retry."
+        }
+        return "This episode's audio couldn't be played. Tap Retry to try again."
     }
 }

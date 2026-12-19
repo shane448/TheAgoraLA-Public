@@ -6,12 +6,15 @@ enum NaturalNarrationError: LocalizedError {
     case invalidResponse
     case invalidAudio
     case serviceFailure(Int)
+    /// The device's own text-to-speech stopped or never started.
+    case speechEngineFailed
 
     var errorDescription: String? {
         switch self {
         case .unavailable: return "Connect your AI account to prepare the natural voice."
         case .invalidResponse: return "The voice service did not return playable audio."
         case .invalidAudio: return "The prepared voice clip could not be played. Please retry."
+        case .speechEngineFailed: return "The device voice stopped before it finished."
         case .serviceFailure(let status):
             if status == 401 || status == 403 { return "Reconnect your AI account to use the natural voice." }
             if status == 402 { return "Your AI provider needs credits to prepare the natural voice." }

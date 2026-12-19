@@ -19,6 +19,23 @@ enum FeedbackDetailLevel: Int, CaseIterable {
     case full = 2
 }
 
+/// The microphone meter changes many times a second, so it lives in its own small
+/// object. Only the meter view observes it; the rest of the player doesn't redraw.
+@MainActor
+final class MicrophoneLevelMonitor: ObservableObject {
+    @Published private(set) var level: Double = 0
+    @Published private(set) var hasDetectedVoice = false
+
+    func update(level newLevel: Double, hasDetectedVoice detected: Bool) {
+        if abs(newLevel - level) >= 0.03 || (newLevel == 0 && level != 0) {
+            level = newLevel
+        }
+        if detected != hasDetectedVoice {
+            hasDetectedVoice = detected
+        }
+    }
+}
+
 @MainActor
 final class PlayerViewModel: NSObject, ObservableObject {
     enum DrivingPromptState: Equatable {
@@ -43,8 +60,13 @@ final class PlayerViewModel: NSObject, ObservableObject {
     @Published var interactiveModeEnabled = true
     @Published var promptResults: [PromptResult] = []
     @Published var isPlaying: Bool = false
-    @Published var currentTime: Double = 0
-    @Published var duration: Double = 0
+    /// Read-only views of the player's clock. They are deliberately not published here:
+    /// views that need to follow the position observe `audioManager` directly.
+    var currentTime: Double { audioManager.currentTime }
+    var duration: Double { audioManager.duration }
+    /// A problem starting voice input in typing mode, shown under the Speak button.
+    @Published private(set) var voiceInputMessage = ""
+    @Published private(set) var voiceInputNeedsSettings = false
     @Published var drivingModeEnabled = HandsFreePreference.isEnabled()
     @Published private(set) var drivingPromptState: DrivingPromptState = .idle
     @Published private(set) var drivingStatusText: String = ""
@@ -52,6 +74,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
     @Published private(set) var narrationVoiceOptions: [NarrationVoiceOption]
     @Published var selectedNarrationVoiceID: String {
         didSet {
+            restoredNarrationVoiceID = nil
             UserDefaults.standard.set(selectedNarrationVoiceID, forKey: Self.narrationVoiceKey)
             prefetchUpcomingPromptNarration()
         }
@@ -71,6 +94,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
     let audioManager = AudioPlayerManager()
     let speechManager: any SpeechRecognizing
+    let microphoneLevel = MicrophoneLevelMonitor()
     private let aiService: any AnswerEvaluating
     private let narrator: any PromptNarrating
     private let now: () -> Date
@@ -84,6 +108,19 @@ final class PlayerViewModel: NSObject, ObservableObject {
     private var earnedPointsByPrompt: [UUID: Int] = [:]
     private var promptSessionGeneration = UUID()
     private var promptTriggerTimes: [UUID: Double] = [:]
+    private var promptTriggerDuration = 0.0
+    private var promptTimingSignature: Int?
+    private var cachedTimingWords: (signature: Int, words: [String])?
+    /// The position the last check-in scan saw. Check-ins fire only when playback
+    /// crosses their time continuously from here, so a listener is only asked about a
+    /// passage they actually heard (the CLAUDE.md timing guardrail).
+    private var lastPromptScanTime = 0.0
+    private var dictationPrefix: String?
+    private var lastSpeechSnapshot = SpeechSnapshot()
+    private var isShowingCheckInOnLockScreen = false
+    private var bestSystemVoiceID: String?
+    /// The saved narrator choice, until the installed voices confirm it still exists.
+    private var restoredNarrationVoiceID: String?
     private let nowPlaying = NowPlayingManager.shared
     private weak var pointsStore: PointsStore?
     private var silenceWatchTask: Task<Void, Never>?
@@ -106,6 +143,15 @@ final class PlayerViewModel: NSObject, ObservableObject {
     private static let feedbackDetailLevelKey = "TheAgoraLA.FeedbackDetailLevel.v2"
     private static let answerAnalysisDepthKey = "TheAgoraLA.AnswerAnalysisDepth"
     private static let playbackPositionKeyPrefix = "TheAgoraLA.PlaybackPosition."
+    /// Periodic ticks arrive every quarter second. A larger jump that didn't come
+    /// through `seek(to:)` (a stalled clock, a restored position) is treated as a skip.
+    private static let maximumContinuousPromptGap = 4.0
+
+    private struct SpeechSnapshot: Equatable {
+        var isRecording = false
+        var hasDetectedVoice = false
+        var inputName = ""
+    }
 
     init(
         speechManager: (any SpeechRecognizing)? = nil,
@@ -118,12 +164,11 @@ final class PlayerViewModel: NSObject, ObservableObject {
         self.aiService = aiService
         self.narrator = narrator ?? PromptNarrator()
         self.now = now
-        let voiceOptions = Self.makeNarrationVoiceOptions()
-        narrationVoiceOptions = voiceOptions
-        let savedVoiceID = UserDefaults.standard.string(forKey: Self.narrationVoiceKey)
-        selectedNarrationVoiceID = voiceOptions.contains(where: { $0.id == savedVoiceID })
-            ? (savedVoiceID ?? NarrationVoiceOption.automaticID)
-            : NarrationVoiceOption.automaticID
+        // Listing installed voices can take a moment, so it happens off the launch path.
+        narrationVoiceOptions = [Self.automaticVoiceOption]
+        let savedVoiceID = UserDefaults.standard.string(forKey: Self.narrationVoiceKey) ?? NarrationVoiceOption.automaticID
+        selectedNarrationVoiceID = savedVoiceID
+        restoredNarrationVoiceID = savedVoiceID
         if let savedLevel = UserDefaults.standard.object(forKey: Self.feedbackDetailLevelKey) as? Int,
            let level = FeedbackDetailLevel(rawValue: savedLevel) {
             feedbackDetailLevel = level
@@ -141,76 +186,79 @@ final class PlayerViewModel: NSObject, ObservableObject {
         if !episode.audioURL.isFileURL {
             audioManager.load(url: episode.audioURL)
         }
+        loadNarrationVoiceOptions()
+
+        // Only coarse changes are republished by this view model. The position ticks
+        // several times a second, so the slider and clock observe audioManager directly
+        // instead of redrawing every screen that watches the player.
         audioManager.$isPlaying
-            .receive(on: RunLoop.main)
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] value in
                 guard let self else { return }
-                self.isPlaying = value
+                if self.isPlaying != value { self.isPlaying = value }
                 if !value {
                     self.persistPlaybackPosition(force: true)
                 }
+                self.updateNowPlayingPosition()
             }
             .store(in: &cancellables)
 
         audioManager.$currentTime
-            .receive(on: RunLoop.main)
-            .sink { [weak self] t in
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] time in
                 guard let self else { return }
-                self.currentTime = t
                 self.persistPlaybackPosition()
+                self.checkForPrompt(at: time)
             }
             .store(in: &cancellables)
 
         audioManager.$duration
-            .receive(on: RunLoop.main)
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] d in
                 guard let self else { return }
-                self.duration = d
                 self.restorePlaybackPositionIfReady(duration: d)
+                self.updateNowPlayingPosition()
             }
             .store(in: &cancellables)
 
-        // Wire remote command handlers
-        nowPlaying.playHandler = { [weak self] in self?.play() }
-        nowPlaying.pauseHandler = { [weak self] in self?.audioManager.pause() }
+        audioManager.seekCompleted
+            .sink { [weak self] _ in self?.updateNowPlayingPosition() }
+            .store(in: &cancellables)
+
+        // Lock screen, AirPods, CarPlay and steering-wheel buttons.
+        nowPlaying.playHandler = { [weak self] in self?.handleRemotePlay() }
+        nowPlaying.pauseHandler = { [weak self] in self?.handleRemotePause() }
+        nowPlaying.toggleHandler = { [weak self] in self?.handleRemoteToggle() }
         nowPlaying.skipForwardHandler = { [weak self] in self?.skip(by: 15) }
         nowPlaying.skipBackwardHandler = { [weak self] in self?.skip(by: -15) }
         nowPlaying.seekHandler = { [weak self] position in self?.seek(to: position) }
 
-        audioManager.$currentTime
-            .receive(on: RunLoop.main)
-            .sink { [weak self] t in
-                guard let self else { return }
-                self.nowPlaying.update(elapsed: t, isPlaying: self.isPlaying, duration: self.audioManager.duration)
-            }
-            .store(in: &cancellables)
-
-        audioManager.$isPlaying
-            .receive(on: RunLoop.main)
-            .sink { [weak self] playing in
-                guard let self else { return }
-                self.nowPlaying.update(elapsed: self.audioManager.currentTime, isPlaying: playing, duration: self.audioManager.duration)
-            }
-            .store(in: &cancellables)
-
         speechManager.transcriptPublisher
-            .receive(on: RunLoop.main)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] text in
                 guard let self else { return }
                 guard self.showPrompt, text == self.speechManager.transcript else { return }
-                guard self.drivingModeEnabled ? self.drivingPromptState == .listening : self.speechManager.isRecording else { return }
-                self.answerText = text
+                if self.drivingModeEnabled {
+                    guard self.drivingPromptState == .listening else { return }
+                    self.answerText = text
+                } else {
+                    // Dictation adds to what the listener already typed instead of replacing it.
+                    guard let prefix = self.dictationPrefix else { return }
+                    self.answerText = Self.joinDictation(prefix: prefix, spoken: text)
+                }
                 self.transcriptUpdateDate = self.now()
             }
             .store(in: &cancellables)
 
         speechManager.updates
-            .receive(on: RunLoop.main)
-            .sink { [weak self] in self?.objectWillChange.send() }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.speechStateDidChange() }
             .store(in: &cancellables)
 
         NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
-            .receive(on: RunLoop.main)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] notification in
                 self?.handleAudioSessionInterruption(notification)
             }
@@ -218,12 +266,38 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
         #if canImport(UIKit)
         NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)
-            .receive(on: RunLoop.main)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.persistPlaybackPosition(force: true)
             }
             .store(in: &cancellables)
         #endif
+    }
+
+    /// Republishes only the speech changes the check-in card shows as text; the level
+    /// meter gets its own object so it can move without redrawing the whole player.
+    private func speechStateDidChange() {
+        microphoneLevel.update(level: speechManager.inputLevel, hasDetectedVoice: speechManager.hasDetectedVoice)
+        let snapshot = SpeechSnapshot(
+            isRecording: speechManager.isRecording,
+            hasDetectedVoice: speechManager.hasDetectedVoice,
+            inputName: speechManager.inputName
+        )
+        guard snapshot != lastSpeechSnapshot else { return }
+        lastSpeechSnapshot = snapshot
+        objectWillChange.send()
+    }
+
+    /// True while the listener is dictating into the answer box (not hands-free).
+    var isDictating: Bool {
+        !drivingModeEnabled && speechManager.isRecording
+    }
+
+    private static func joinDictation(prefix: String, spoken: String) -> String {
+        let spoken = spoken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prefix.isEmpty else { return spoken }
+        guard !spoken.isEmpty else { return prefix }
+        return prefix + " " + spoken
     }
 
     func bind(pointsStore: PointsStore) {
@@ -258,6 +332,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
             guard drivingModeEnabled, promptSessionGeneration == authorizationSession else { return }
             guard authorized else {
                 drivingModeEnabled = false
+                HandsFreePreference.setEnabled(false)
                 handsFreeNeedsSettings = speechManager.authorizationNeedsSettings
                 drivingStatusText = "Allow Microphone and Speech Recognition in Settings to use hands-free mode."
                 return
@@ -271,20 +346,28 @@ final class PlayerViewModel: NSObject, ObservableObject {
     }
 
     func updateEpisode(_ updated: Episode) {
-        if episode.id != updated.id || episode.audioURL != updated.audioURL {
+        let sourceChanged = episode.id != updated.id || episode.audioURL != updated.audioURL
+        if sourceChanged {
             evaluationID = nil
             isEvaluating = false
         }
-        let sourceChanged = episode.id != updated.id || episode.audioURL != updated.audioURL
         let playerNeedsReload = !updated.audioURL.isFileURL && audioManager.loadedURL != updated.audioURL
+        let timingSignature = Self.timingSignature(for: updated)
+        let timingChanged = timingSignature != promptTimingSignature
+        let metadataChanged = episode.title != updated.title || episode.artworkURL != updated.artworkURL
         if sourceChanged {
             persistPlaybackPosition(force: true)
             saveActiveDraft()
         }
         episode = updated
-        promptTriggerTimes.removeAll()
+        if timingChanged {
+            // Duration-only library updates keep the cached check-in times.
+            promptTimingSignature = timingSignature
+            promptTriggerTimes.removeAll()
+        }
         if sourceChanged {
             isChangingEpisode = true
+            lastPromptScanTime = 0
             preparePlaybackRestore(for: updated)
             cancelDrivingFlow()
             audioManager.setPlaybackHeld(false)
@@ -294,7 +377,9 @@ final class PlayerViewModel: NSObject, ObservableObject {
                 audioManager.load(url: updated.audioURL)
             }
             isChangingEpisode = false
-            nowPlaying.configure(title: updated.title, duration: 0)
+            isShowingCheckInOnLockScreen = false
+            nowPlaying.setMetadata(title: updated.title, artworkURL: updated.artworkURL)
+            updateNowPlayingPosition()
             PlayerDurationCache.shared.duration = 0
             loadPromptHistory(for: updated)
             showPrompt = false
@@ -310,12 +395,16 @@ final class PlayerViewModel: NSObject, ObservableObject {
                 isChangingEpisode = false
                 PlayerDurationCache.shared.duration = 0
             }
-            let validPromptIDs = Set(updated.prompts.map(\.id))
-            encounteredPromptIDs.removeAll { !validPromptIDs.contains($0) }
-            promptedIDs.formIntersection(validPromptIDs)
-            promptResponses = promptResponses.filter { validPromptIDs.contains($0.key) }
-            persistPromptHistory()
-            nowPlaying.configure(title: updated.title, duration: audioManager.duration)
+            if timingChanged {
+                let validPromptIDs = Set(updated.prompts.map(\.id))
+                encounteredPromptIDs.removeAll { !validPromptIDs.contains($0) }
+                promptedIDs.formIntersection(validPromptIDs)
+                promptResponses = promptResponses.filter { validPromptIDs.contains($0.key) }
+                persistPromptHistory()
+            }
+            if metadataChanged {
+                nowPlaying.setMetadata(title: updated.title, artworkURL: updated.artworkURL)
+            }
             if let activePrompt, !updated.prompts.contains(where: { $0.id == activePrompt.id }) {
                 cancelDrivingFlow()
                 showPrompt = false
@@ -325,6 +414,23 @@ final class PlayerViewModel: NSObject, ObservableObject {
             }
         }
         prefetchUpcomingPromptNarration()
+    }
+
+    /// Changes whenever anything that decides check-in timing changes; the duration
+    /// the library learns from the player is deliberately left out.
+    private static func timingSignature(for episode: Episode) -> Int {
+        var hasher = Hasher()
+        hasher.combine(episode.id)
+        hasher.combine(episode.transcript)
+        for prompt in episode.prompts {
+            hasher.combine(prompt.id)
+            hasher.combine(prompt.timestampSeconds)
+            hasher.combine(prompt.leadTimeSeconds)
+            hasher.combine(prompt.timingVerified)
+            hasher.combine(prompt.question)
+            hasher.combine(prompt.expectedAnswer)
+        }
+        return hasher.finalize()
     }
 
     @discardableResult
@@ -362,7 +468,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
         pendingPlaybackRestore = nil
         isApplyingPlaybackRestore = true
         audioManager.seek(to: 0)
-        currentTime = 0
+        lastPromptScanTime = 0
         isPlaying = false
         isApplyingPlaybackRestore = false
         UserDefaults.standard.set(0, forKey: Self.playbackPositionKey(for: episodeID))
@@ -393,6 +499,65 @@ final class PlayerViewModel: NSObject, ObservableObject {
         audioManager.play()
     }
 
+    /// Reloads a stream that failed at the listener's place, then resumes it unless a
+    /// check-in is holding playback.
+    func retryPlayback() {
+        audioManager.reloadAfterError()
+        if !(showPrompt && activePrompt != nil) {
+            play()
+        }
+    }
+
+    // MARK: Remote controls (lock screen, AirPods, CarPlay, steering wheel)
+
+    /// During a hands-free check-in, Play means "go on": ask the question again after a
+    /// dead end, or resume once the answer has been graded. Typing check-ins wait for
+    /// the screen, as before.
+    func handleRemotePlay() {
+        guard showPrompt, let activePrompt else {
+            play()
+            return
+        }
+        guard drivingModeEnabled, drivingPromptState == .idle else { return }
+        if hasScoredActivePrompt {
+            continuePlayback()
+        } else {
+            beginDrivingFlow(for: activePrompt)
+        }
+    }
+
+    /// Pause stops listening and submits, or stops feedback, during a hands-free check-in.
+    func handleRemotePause() {
+        guard showPrompt, activePrompt != nil, drivingModeEnabled else {
+            audioManager.pause()
+            return
+        }
+        switch drivingPromptState {
+        case .listening:
+            drivingMicTapped()
+        case .speakingFeedback:
+            stopFeedbackNarration()
+        default:
+            break
+        }
+    }
+
+    func handleRemoteToggle() {
+        guard showPrompt, activePrompt != nil else {
+            togglePlay()
+            return
+        }
+        guard drivingModeEnabled else { return }
+        switch drivingPromptState {
+        case .idle:
+            handleRemotePlay()
+        case .listening, .speakingFeedback:
+            handleRemotePause()
+        default:
+            break
+        }
+    }
+
     func skip(by seconds: Double) {
         let duration = max(audioManager.duration, 0)
         let current = max(audioManager.currentTime, 0)
@@ -400,6 +565,8 @@ final class PlayerViewModel: NSObject, ObservableObject {
         seek(to: target)
     }
 
+    /// Check-ins that a seek jumps over are saved to "Your Check-Ins" by the next scan
+    /// rather than asked immediately: the listener didn't hear those passages.
     func seek(to seconds: Double) {
         guard seconds.isFinite else { return }
         let playableDuration = max(audioManager.duration, 0)
@@ -407,44 +574,50 @@ final class PlayerViewModel: NSObject, ObservableObject {
             ? min(max(seconds, 0), playableDuration)
             : max(seconds, 0)
 
-        if interactiveModeEnabled, target > audioManager.currentTime + 1, playableDuration > 1 {
-            let newlyPassed = episode.prompts
-                .map { ($0, triggerTime(for: $0, duration: playableDuration)) }
-                .filter { $0.1 <= target && !promptedIDs.contains($0.0.id) }
-                .sorted { $0.1 < $1.1 }
-
-            // A large seek should surface the most relevant reached prompt, not replay every missed one.
-            for skipped in newlyPassed.dropLast() {
-                markPromptEncountered(skipped.0)
-            }
-        }
-
-        currentTime = target
+        lastPromptScanTime = target
         audioManager.seek(to: target)
         persistPlaybackPosition(force: true)
     }
 
     func checkForPrompt(at time: Double) {
-        guard interactiveModeEnabled else { return }
-        prefetchUpcomingPromptNarration()
-        guard !showPrompt else { return }
-        guard audioManager.isPlaying else { return }
+        guard time.isFinite else { return }
+        let previous = lastPromptScanTime
+        lastPromptScanTime = time
+        guard interactiveModeEnabled, !showPrompt else { return }
         let duration = audioManager.duration
-        guard time.isFinite, time > 0.5, duration.isFinite, duration > 1 else { return }
+        guard time > 0.5, duration.isFinite, duration > 1 else { return }
 
-        let scheduledPrompts = episode.prompts
-            .map { prompt in
-                (prompt, triggerTime(for: prompt, duration: duration))
-            }
-            .sorted { $0.1 < $1.1 }
+        let reached = episode.prompts
+            .filter { !promptedIDs.contains($0.id) }
+            .map { prompt in (prompt: prompt, trigger: triggerTime(for: prompt, duration: duration)) }
+            .filter { $0.trigger <= time }
+            .sorted { $0.trigger < $1.trigger }
+        guard !reached.isEmpty else { return }
 
-        if let nextPrompt = scheduledPrompts
-            .first(where: { $0.1 <= time && !promptedIDs.contains($0.0.id) })?.0 {
-            activatePrompt(nextPrompt, beginDriving: drivingModeEnabled)
+        let jumped = time - previous > Self.maximumContinuousPromptGap || time < previous - 0.5
+        let heardJustNow = jumped ? [] : reached.filter { $0.trigger > previous }
+        // Anything reached without being heard continuously (skipped, restored, or passed
+        // while check-ins were off) is queued for later instead of interrupting.
+        for passed in reached where !heardJustNow.contains(where: { $0.prompt.id == passed.prompt.id }) {
+            markPromptEncountered(passed.prompt)
         }
+        guard audioManager.isPlaying, let next = heardJustNow.first else { return }
+        activatePrompt(next.prompt, beginDriving: drivingModeEnabled)
+    }
+
+    /// When a check-in actually pauses playback: after the supporting passage plus any
+    /// safety delay. The player's timeline chips show this time.
+    func checkInTime(for prompt: Prompt) -> Double {
+        let duration = audioManager.duration
+        guard duration.isFinite, duration > 1 else { return max(prompt.timestampSeconds, 0) }
+        return triggerTime(for: prompt, duration: duration)
     }
 
     private func triggerTime(for prompt: Prompt, duration: Double) -> Double {
+        if duration != promptTriggerDuration {
+            promptTriggerDuration = duration
+            promptTriggerTimes.removeAll()
+        }
         if let cached = promptTriggerTimes[prompt.id] { return cached }
 
         let alignedEnd = prompt.timingVerified ? nil : alignedAnswerEnd(for: prompt, duration: duration)
@@ -462,9 +635,21 @@ final class PlayerViewModel: NSObject, ObservableObject {
         return trigger
     }
 
+    /// The transcript's timing words, normalized once per transcript rather than once
+    /// per check-in.
+    private func transcriptTimingWords() -> [String] {
+        guard let transcript = episode.transcript, !transcript.isEmpty else { return [] }
+        let signature = transcript.hashValue
+        if let cachedTimingWords, cachedTimingWords.signature == signature {
+            return cachedTimingWords.words
+        }
+        let words = normalizedTimingWords(transcript)
+        cachedTimingWords = (signature, words)
+        return words
+    }
+
     private func alignedAnswerEnd(for prompt: Prompt, duration: Double) -> Double? {
-        guard let transcript = episode.transcript, !transcript.isEmpty else { return nil }
-        let transcriptWords = normalizedTimingWords(transcript)
+        let transcriptWords = transcriptTimingWords()
         let targetTokens = Set(normalizedTimingWords(prompt.question + " " + prompt.expectedAnswer))
         guard transcriptWords.count >= 20, targetTokens.count >= 3 else { return nil }
 
@@ -571,7 +756,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
         evaluationID = requestID
         let evaluatedEpisodeID = episode.id
         let evaluatedAnswer = answerText
-        let backgroundTask = AnswerGradingBackgroundLease()
+        let backgroundTask = BackgroundActivityLease(name: "Finish answer grading")
         if drivingModeEnabled {
             drivingPromptState = .submitting
             drivingStatusText = "Grading your answer..."
@@ -614,6 +799,10 @@ final class PlayerViewModel: NSObject, ObservableObject {
         lastAwardedPoints = sessionAward
         feedbackText = result.feedback
         hasScoredActivePrompt = true
+        AgoraHaptics.success()
+        if !drivingModeEnabled {
+            announceForVoiceOver("Score \(result.score) out of 100. \(result.feedback)")
+        }
         promptResponses[prompt.id] = PromptResponse(
             promptID: prompt.id,
             answer: evaluatedAnswer,
@@ -660,6 +849,12 @@ final class PlayerViewModel: NSObject, ObservableObject {
         cancelDrivingFlow()
         showPrompt = false
         activePrompt = nil
+        voiceInputMessage = ""
+        voiceInputNeedsSettings = false
+        if isShowingCheckInOnLockScreen {
+            isShowingCheckInOnLockScreen = false
+            nowPlaying.restoreEpisodeMetadata()
+        }
         audioManager.setPlaybackHeld(false)
         prefetchUpcomingPromptNarration()
         audioManager.play()
@@ -671,17 +866,44 @@ final class PlayerViewModel: NSObject, ObservableObject {
             Task {
                 let transcript = await speechManager.finishRecording()
                 guard promptSessionGeneration == recordingSession, showPrompt else { return }
-                answerText = transcript
+                answerText = Self.joinDictation(prefix: dictationPrefix ?? "", spoken: transcript)
+                dictationPrefix = nil
             }
         } else {
+            voiceInputMessage = ""
+            voiceInputNeedsSettings = false
+            dictationPrefix = answerText.trimmingCharacters(in: .whitespacesAndNewlines)
+            speechManager.setContextualHints(contextualHints(for: activePrompt))
             Task {
                 let started = await speechManager.startRecording()
                 guard promptSessionGeneration == recordingSession, showPrompt else { return }
-                if !started {
-                    drivingStatusText = "Microphone and speech access are required for voice answers."
+                guard !started else { return }
+                dictationPrefix = nil
+                if speechManager.authorizationNeedsSettings {
+                    voiceInputNeedsSettings = true
+                    voiceInputMessage = "Allow Microphone and Speech Recognition for Agora in Settings to answer by voice."
+                } else {
+                    voiceInputMessage = speechManager.lastErrorMessage
+                        ?? "The microphone isn't available right now. Type your answer, or try Speak again."
                 }
+                AgoraHaptics.warning()
             }
         }
+    }
+
+    /// Names and distinctive words from the question and its supported answer, so
+    /// speech recognition spells them the way the podcast does.
+    private func contextualHints(for prompt: Prompt?) -> [String] {
+        guard let prompt else { return [] }
+        let words = (prompt.question + " " + prompt.expectedAnswer)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { $0.count >= 4 }
+        var seen = Set<String>()
+        let distinctive = words.filter { word in
+            let isName = word.first?.isUppercase == true
+            return (isName || word.count >= 8) && seen.insert(word.lowercased()).inserted
+        }
+        return Array(distinctive.prefix(100))
     }
 
     func drivingMicTapped() {
@@ -739,6 +961,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
         drivingPromptState = .listening
         drivingStatusText = "Connecting to microphone..."
         answerText = ""
+        speechManager.setContextualHints(contextualHints(for: activePrompt))
         transcriptUpdateDate = now()
         listeningStartDate = now()
 
@@ -768,6 +991,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
             if speechManager.authorizationNeedsSettings {
                 drivingPromptState = .idle
                 drivingModeEnabled = false
+                HandsFreePreference.setEnabled(false)
                 handsFreeNeedsSettings = true
                 drivingStatusText = "Microphone and Speech Recognition access must be enabled in Settings."
             } else {
@@ -779,7 +1003,9 @@ final class PlayerViewModel: NSObject, ObservableObject {
         microphoneStartRetryCount = 0
         listeningStartDate = now()
         drivingStatusText = "Listening on \(speechManager.inputName)..."
-        drivingStatusText += " Pause to submit; up to 90 seconds per answer."
+        drivingStatusText += speechManager.maximumAnswerSeconds >= 90
+            ? " Pause to submit; up to 90 seconds per answer."
+            : " Pause to submit; up to about a minute per answer."
         startSilenceWatch()
     }
 
@@ -820,7 +1046,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
                 let latestActivity = max(transcriptUpdateDate, speechManager.lastVoiceActivityDate)
                 let silence = now().timeIntervalSince(latestActivity)
-                if (silence >= 3.5 && listenTime >= 3.5) || listenTime >= 90 {
+                if (silence >= 3.5 && listenTime >= 3.5) || listenTime >= speechManager.maximumAnswerSeconds {
                     // Cancelling this task here would also cancel its URLSession grading request.
                     silenceWatchTask = nil
                     await stopListeningAndSubmitIfPossible()
@@ -905,27 +1131,52 @@ final class PlayerViewModel: NSObject, ObservableObject {
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if [
-            "repeat the question",
-            "repeat that question",
-            "say the question again",
-            "ask the question again",
-            "can you repeat",
-            "could you repeat",
-            "can you repeat the question",
-            "could you repeat the question",
-            "please repeat the question"
-        ].contains(normalized) {
+        // Commands are short. Anything longer is always graded as an answer, even if it
+        // happens to contain a word like "skip" or "repeat".
+        let wordCount = normalized.split(separator: " ").count
+        guard wordCount > 0, wordCount <= 8 else { return nil }
+
+        // Strip polite lead-ins and trailing "please" so "Can you repeat the question
+        // please" and "Please skip this one" are understood.
+        var core = normalized
+        let leadIns = [
+            "please ", "can you ", "could you ", "would you ", "will you ", "can we ", "can i ",
+            "could i ", "let s ", "lets ", "let me ", "i want to ", "i d like to ", "id like to ",
+            "just ", "okay ", "ok ", "um ", "uh ", "sorry "
+        ]
+        var stripped = true
+        while stripped {
+            stripped = false
+            for leadIn in leadIns where core.hasPrefix(leadIn) {
+                core.removeFirst(leadIn.count)
+                stripped = true
+            }
+        }
+        for trailer in [" please", " for me"] where core.hasSuffix(trailer) {
+            core.removeLast(trailer.count)
+        }
+
+        if ["what was the question", "what s the question", "what is the question", "whats the question"].contains(core) {
+            return .repeatQuestion
+        }
+        let repeatWords = core.split(separator: " ").map(String.init)
+        if let verb = repeatWords.first, ["repeat", "say", "read", "ask"].contains(verb),
+           repeatWords.dropFirst().allSatisfy({ ["the", "that", "this", "question", "again", "it"].contains($0) }),
+           verb == "repeat" || repeatWords.contains("again") || repeatWords.contains("question") {
             return .repeatQuestion
         }
 
-        if ["start over", "start my answer over", "erase my answer", "let me try again"]
-            .contains(normalized) {
+        if ["start over", "start my answer over", "start again", "erase my answer", "try again", "redo my answer"]
+            .contains(core) {
             return .startOver
         }
 
-        if ["skip this question", "skip the question", "continue the podcast", "move on", "please skip this question"]
-            .contains(normalized) {
+        let skipWords = core.split(separator: " ").map(String.init)
+        if let verb = skipWords.first, ["skip", "next"].contains(verb),
+           skipWords.dropFirst().allSatisfy({ ["this", "the", "that", "question", "one", "it"].contains($0) }) {
+            return .skipQuestion
+        }
+        if ["continue the podcast", "move on", "keep going", "resume the podcast"].contains(core) {
             return .skipQuestion
         }
         return nil
@@ -996,6 +1247,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
         promptSessionGeneration = UUID()
         evaluationID = nil
         isEvaluating = false
+        dictationPrefix = nil
         silenceWatchTask?.cancel()
         silenceWatchTask = nil
         speechManager.stopRecording()
@@ -1036,14 +1288,45 @@ final class PlayerViewModel: NSObject, ObservableObject {
             drivingPromptState = .idle
             drivingStatusText = ""
         }
+
+        AgoraHaptics.impact()
+        if !drivingModeEnabled {
+            announceForVoiceOver("Agora check-in. \(prompt.question)")
+        }
+        #if canImport(UIKit)
+        // With the phone locked and hands-free off, explain the pause where the listener
+        // can see and hear it, instead of the podcast just stopping.
+        if !drivingModeEnabled, UIApplication.shared.applicationState == .background {
+            isShowingCheckInOnLockScreen = true
+            nowPlaying.showCheckIn(question: prompt.question)
+            speak(text: "Agora check-in ready. Open the app to answer.", preferNatural: false)
+        }
+        #endif
+    }
+
+    private func announceForVoiceOver(_ message: String) {
+        #if canImport(UIKit)
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: message)
+        #endif
+    }
+
+    private func updateNowPlayingPosition() {
+        nowPlaying.update(
+            elapsed: audioManager.currentTime,
+            isPlaying: audioManager.isPlaying,
+            duration: audioManager.duration
+        )
     }
 
     private func markPromptEncountered(_ prompt: Prompt) {
-        promptedIDs.insert(prompt.id)
+        let isNew = promptedIDs.insert(prompt.id).inserted
         if !encounteredPromptIDs.contains(prompt.id) {
             encounteredPromptIDs.append(prompt.id)
         }
         persistPromptHistory()
+        // The next upcoming questions changed, so prepare their narration.
+        if isNew { prefetchUpcomingPromptNarration() }
     }
 
     private func saveActiveDraft() {
@@ -1127,7 +1410,8 @@ final class PlayerViewModel: NSObject, ObservableObject {
         pendingPlaybackRestore = nil
         isApplyingPlaybackRestore = true
         audioManager.seek(to: target)
-        currentTime = target
+        // Check-ins before the restored position are queued by the next scan, not asked.
+        lastPromptScanTime = target
         nowPlaying.update(elapsed: target, isPlaying: false, duration: duration)
         isApplyingPlaybackRestore = false
     }
@@ -1200,7 +1484,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
         }
     }
 
-    private func speak(text: String, persist: Bool = false) {
+    private func speak(text: String, persist: Bool = false, preferNatural: Bool? = nil) {
         cancelActiveNarration()
         let id = UUID()
         narrationID = id
@@ -1208,7 +1492,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
         let state = drivingPromptState
         narrator.speak(
             text: text, persist: persist,
-            preferNatural: selectedNarrationVoiceID == NarrationVoiceOption.automaticID,
+            preferNatural: preferNatural ?? (selectedNarrationVoiceID == NarrationVoiceOption.automaticID),
             voice: selectedNarrationVoice(),
             status: { [weak self] message in
                 guard let self, self.narrationID == id else { return }
@@ -1262,23 +1546,44 @@ final class PlayerViewModel: NSObject, ObservableObject {
     }
 
     private func selectedNarrationVoice() -> AVSpeechSynthesisVoice? {
-        let installedVoices = AVSpeechSynthesisVoice.speechVoices()
         if selectedNarrationVoiceID != NarrationVoiceOption.automaticID,
-           let selected = installedVoices.first(where: { $0.identifier == selectedNarrationVoiceID }) {
+           let selected = AVSpeechSynthesisVoice(identifier: selectedNarrationVoiceID) {
             return selected
         }
-        return Self.rankedEnglishVoices(installedVoices).first
-            ?? AVSpeechSynthesisVoice(language: "en-US")
+        if let bestSystemVoiceID, let best = AVSpeechSynthesisVoice(identifier: bestSystemVoiceID) {
+            return best
+        }
+        return AVSpeechSynthesisVoice(language: "en-US")
     }
 
-    private static func makeNarrationVoiceOptions() -> [NarrationVoiceOption] {
-        let automatic = NarrationVoiceOption(
-            id: NarrationVoiceOption.automaticID,
-            name: "Natural AI Voice",
-            detail: "Upcoming questions are prepared ahead and replayed with the same natural AI voice. Only a downloaded Premium or Enhanced voice is used if the service is unavailable."
-        )
-        let installed = Array(rankedEnglishVoices(AVSpeechSynthesisVoice.speechVoices()).prefix(8))
-        return [automatic] + installed.map { voice in
+    private static let automaticVoiceOption = NarrationVoiceOption(
+        id: NarrationVoiceOption.automaticID,
+        name: "Natural AI Voice",
+        detail: "Upcoming questions are prepared ahead and replayed with the same natural AI voice. If it can't be prepared, your best installed voice reads instead."
+    )
+
+    private func loadNarrationVoiceOptions() {
+        Task { [weak self] in
+            let ranked = await Task.detached(priority: .utility) {
+                PlayerViewModel.rankedNarrationVoiceOptions()
+            }.value
+            guard let self else { return }
+            self.bestSystemVoiceID = ranked.first?.id
+            self.narrationVoiceOptions = [Self.automaticVoiceOption] + ranked.prefix(8)
+            // A saved voice that has since been deleted falls back to the natural voice.
+            if let restored = self.restoredNarrationVoiceID,
+               restored == self.selectedNarrationVoiceID,
+               restored != NarrationVoiceOption.automaticID,
+               !ranked.isEmpty,
+               !ranked.contains(where: { $0.id == restored }) {
+                self.selectedNarrationVoiceID = NarrationVoiceOption.automaticID
+            }
+            self.restoredNarrationVoiceID = nil
+        }
+    }
+
+    nonisolated private static func rankedNarrationVoiceOptions() -> [NarrationVoiceOption] {
+        rankedEnglishVoices(AVSpeechSynthesisVoice.speechVoices()).map { voice in
             NarrationVoiceOption(
                 id: voice.identifier,
                 name: voice.name,
@@ -1287,7 +1592,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
         }
     }
 
-    private static func rankedEnglishVoices(
+    nonisolated private static func rankedEnglishVoices(
         _ voices: [AVSpeechSynthesisVoice]
     ) -> [AVSpeechSynthesisVoice] {
         voices
@@ -1307,7 +1612,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
             }
     }
 
-    private static func isNarrationAppropriate(_ voice: AVSpeechSynthesisVoice) -> Bool {
+    nonisolated private static func isNarrationAppropriate(_ voice: AVSpeechSynthesisVoice) -> Bool {
         if #available(iOS 17.0, *), voice.voiceTraits.contains(.isNoveltyVoice) {
             return false
         }
@@ -1319,7 +1624,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
         return !noveltyNames.contains(voice.name.lowercased())
     }
 
-    private static func naturalVoiceRank(_ name: String) -> Int {
+    nonisolated private static func naturalVoiceRank(_ name: String) -> Int {
         let preferredNames = [
             "samantha", "ava", "allison", "susan", "alex", "tom", "aaron",
             "nicky", "jamie", "evan", "nathan", "daniel", "karen", "moira", "tessa"
@@ -1331,7 +1636,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
         return preferredNames.count - index + 10
     }
 
-    private static func qualityRank(_ quality: AVSpeechSynthesisVoiceQuality) -> Int {
+    nonisolated private static func qualityRank(_ quality: AVSpeechSynthesisVoiceQuality) -> Int {
         switch quality {
         case .premium: return 3
         case .enhanced: return 2
@@ -1340,29 +1645,12 @@ final class PlayerViewModel: NSObject, ObservableObject {
         }
     }
 
-    private static func qualityName(_ quality: AVSpeechSynthesisVoiceQuality) -> String {
+    nonisolated private static func qualityName(_ quality: AVSpeechSynthesisVoiceQuality) -> String {
         switch quality {
         case .premium: return "Premium"
         case .enhanced: return "Enhanced"
         case .default: return "Standard"
         @unknown default: return "System"
         }
-    }
-}
-
-@MainActor
-private final class AnswerGradingBackgroundLease {
-    private var identifier: UIBackgroundTaskIdentifier = .invalid
-
-    init() {
-        identifier = UIApplication.shared.beginBackgroundTask(withName: "Finish answer grading") { [weak self] in
-            Task { @MainActor in self?.end() }
-        }
-    }
-
-    func end() {
-        guard identifier != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(identifier)
-        identifier = .invalid
     }
 }

@@ -27,14 +27,16 @@ struct PointsProgressView: View {
             AgoraTag(text: "Agora Points")
 
             Text(pointsStore.currentLevel.title)
-                .font(.custom("IowanOldStyle-Bold", size: 42))
-                .foregroundColor(AgoraTheme.ink)
+                .font(.custom("IowanOldStyle-Bold", size: 42, relativeTo: .largeTitle))
+                .accessibilityAddTraits(.isHeader)
+                .foregroundStyle(AgoraTheme.ink)
 
             Text(pointsStore.currentLevel.description)
                 .font(AgoraTheme.subtitleFont)
-                .foregroundColor(AgoraTheme.inkMuted)
+                .foregroundStyle(AgoraTheme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var progressCard: some View {
@@ -43,12 +45,15 @@ struct PointsProgressView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(pointsStore.totalPoints)")
-                            .font(.custom("AvenirNext-DemiBold", size: 46))
-                            .foregroundColor(AgoraTheme.ink)
+                            .font(.custom("AvenirNext-DemiBold", size: 46, relativeTo: .largeTitle))
+                            .monospacedDigit()
+                            .foregroundStyle(AgoraTheme.ink)
                         Text("TOTAL POINTS")
                             .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .foregroundStyle(AgoraTheme.inkMuted)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(pointsStore.totalPoints) total points")
 
                     Spacer()
 
@@ -58,8 +63,9 @@ struct PointsProgressView: View {
                             .frame(width: 68, height: 68)
                         Image(systemName: pointsStore.currentLevel.icon)
                             .font(.system(size: 30, weight: .semibold))
-                            .foregroundColor(.white)
+                            .foregroundStyle(Color.white)
                     }
+                    .accessibilityHidden(true)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -73,16 +79,20 @@ struct PointsProgressView: View {
                         }
                     }
                     .frame(height: 14)
+                    .animation(.easeOut(duration: 0.6), value: pointsStore.progressToNextLevel)
+                    .accessibilityElement()
+                    .accessibilityLabel("Progress to next level")
+                    .accessibilityValue(Text(pointsStore.progressToNextLevel, format: .percent.precision(.fractionLength(0))))
 
                     if let nextLevel = pointsStore.nextLevel {
                         let remaining = max(nextLevel.minimumPoints - pointsStore.totalPoints, 0)
                         Text("\(remaining) points to \(nextLevel.title)")
                             .font(AgoraTheme.cardTitleFont)
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
                     } else {
                         Text("You have reached the highest level.")
                             .font(AgoraTheme.cardTitleFont)
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
                     }
                 }
             }
@@ -93,7 +103,8 @@ struct PointsProgressView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("The Levels")
                 .font(AgoraTheme.cardTitleFont)
-                .foregroundColor(AgoraTheme.ink)
+                .foregroundStyle(AgoraTheme.ink)
+                .accessibilityAddTraits(.isHeader)
 
             ForEach(PointsStore.levels) { level in
                 levelRow(level)
@@ -117,21 +128,22 @@ struct PointsProgressView: View {
                         .frame(width: 46, height: 46)
                     Image(systemName: level.icon)
                         .font(.system(size: 19, weight: .semibold))
-                        .foregroundColor(achieved ? .white : AgoraTheme.inkMuted)
+                        .foregroundStyle(achieved ? Color.white : AgoraTheme.inkMuted)
                 }
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
                         Text(level.title)
                             .font(AgoraTheme.cardTitleFont)
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
                         if current {
                             AgoraTag(text: "Current")
                         }
                     }
                     Text(level.description)
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(AgoraTheme.inkMuted)
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -139,15 +151,18 @@ struct PointsProgressView: View {
 
                 Text("\(level.minimumPoints)")
                     .font(AgoraTheme.cardTitleFont)
-                    .foregroundColor(achieved ? AgoraTheme.accent : AgoraTheme.inkMuted)
+                    .monospacedDigit()
+                    .foregroundStyle(achieved ? AgoraTheme.accentText : AgoraTheme.inkMuted)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(current ? "Current level" : achieved ? "Reached" : "\(level.minimumPoints) points needed")
         }
     }
 }
 
 #if DEBUG
 #Preview {
-    NavigationView {
+    NavigationStack {
         PointsProgressView()
             .environmentObject(PointsStore())
     }

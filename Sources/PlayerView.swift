@@ -8,8 +8,6 @@ struct PlayerView: View {
     @EnvironmentObject private var pointsStore: PointsStore
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
-    @State private var scrubPosition = 0.0
-    @State private var isScrubbing = false
     @State private var showHandsFreePermissionAlert = false
 
     var body: some View {
@@ -19,48 +17,23 @@ struct PlayerView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Now Playing")
                             .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
+                            .foregroundStyle(AgoraTheme.inkMuted)
 
                         Text(viewModel.episode.title)
                             .font(AgoraTheme.cardValueFont)
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
 
-                    VStack(spacing: 8) {
-                        PodcastProgressSlider(
-                            tintColor: playerAccent,
-                            value: Binding(
-                                get: { isScrubbing ? scrubPosition : viewModel.currentTime },
-                                set: { scrubPosition = $0 }
-                            ),
-                            range: 0...max(viewModel.duration, 1),
-                            onEditingChanged: { editing in
-                                if editing {
-                                    scrubPosition = viewModel.currentTime
-                                    isScrubbing = true
-                                } else {
-                                    viewModel.seek(to: scrubPosition)
-                                    isScrubbing = false
-                                }
-                            }
-                        )
-                            .frame(height: 32)
-                            .accessibilityLabel("Episode position")
-                            .accessibilityValue(formatTime(isScrubbing ? scrubPosition : viewModel.currentTime))
-                    }
-
-                    if let playbackError = viewModel.audioManager.playbackError {
-                        Text(playbackError)
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(.red)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else if viewModel.audioManager.isBuffering {
-                        ProgressView("Buffering audio...")
-                            .font(AgoraTheme.tagFont)
-                            .foregroundColor(AgoraTheme.inkMuted)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    // Observes the player clock on its own, so position updates redraw
+                    // only the slider, times and check-in chips.
+                    PlaybackProgressSection(
+                        audio: viewModel.audioManager,
+                        viewModel: viewModel,
+                        tint: playerAccent
+                    )
 
                     HStack(spacing: 16) {
                         Button {
@@ -72,11 +45,12 @@ struct PlayerView: View {
                                 .background(
                                     Circle().fill(AgoraTheme.cardSurface)
                                 )
-                                .foregroundColor(AgoraTheme.ink)
+                                .foregroundStyle(AgoraTheme.ink)
                                 .overlay(
-                                    Circle().stroke(AgoraTheme.cardStroke, lineWidth: 1)
+                                    Circle().strokeBorder(AgoraTheme.ink.opacity(0.12), lineWidth: 1)
                                 )
                         }
+                        .accessibilityLabel("Skip back 15 seconds")
 
                         Button {
                             viewModel.togglePlay()
@@ -87,7 +61,7 @@ struct PlayerView: View {
                                 .background(
                                     Circle().fill(playerAccentGradient)
                                 )
-                                .foregroundColor(AgoraTheme.inkOnAccent)
+                                .foregroundStyle(AgoraTheme.inkOnAccent)
                                 .shadow(color: AgoraTheme.shadow, radius: 8, x: 0, y: 4)
                         }
                         .disabled(viewModel.showPrompt)
@@ -104,37 +78,12 @@ struct PlayerView: View {
                                 .background(
                                     Circle().fill(AgoraTheme.cardSurface)
                                 )
-                                .foregroundColor(AgoraTheme.ink)
+                                .foregroundStyle(AgoraTheme.ink)
                                 .overlay(
-                                    Circle().stroke(AgoraTheme.cardStroke, lineWidth: 1)
+                                    Circle().strokeBorder(AgoraTheme.ink.opacity(0.12), lineWidth: 1)
                                 )
                         }
-                    }
-
-                    Text("\(formatTime(isScrubbing ? scrubPosition : viewModel.currentTime)) / \(formatTime(viewModel.duration))")
-                        .font(AgoraTheme.tagFont)
-                        .monospacedDigit()
-                        .foregroundColor(AgoraTheme.inkMuted)
-                        .padding(.top, -8)
-
-                    if !scheduledPromptTimes.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(scheduledPromptTimes, id: \.id) { prompt in
-                                    let hasPassed = viewModel.currentTime >= prompt.timestampSeconds
-                                    Text(formatTime(prompt.timestampSeconds))
-                                        .font(AgoraTheme.tagFont)
-                                        .monospacedDigit()
-                                        .foregroundColor(hasPassed ? AgoraTheme.inkOnAccent : AgoraTheme.inkMuted)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 4)
-                                        .background(Capsule().fill(hasPassed ? playerAccent : AgoraTheme.tagBackground))
-                                        .accessibilityLabel("Check-in at \(formatTime(prompt.timestampSeconds))")
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                        .accessibilityLabel("Check-in times")
+                        .accessibilityLabel("Skip forward 15 seconds")
                     }
 
                     Divider()
@@ -142,12 +91,13 @@ struct PlayerView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "waveform.and.mic")
                             .font(.system(size: 22, weight: .semibold))
-                            .foregroundColor(playerAccent)
+                            .foregroundStyle(playerAccent)
                             .frame(width: 30)
+                            .accessibilityHidden(true)
 
                         Text("Complete Hands-Free")
                             .font(AgoraTheme.bodyFont)
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
                         Spacer(minLength: 8)
 
                         Toggle(
@@ -172,19 +122,18 @@ struct PlayerView: View {
                     viewModel: viewModel,
                     pointsStore: pointsStore
                 )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
             if !viewModel.queuedPrompts.isEmpty {
                 promptQueue
             }
         }
-        .onReceive(viewModel.audioManager.$currentTime) { time in
-            viewModel.checkForPrompt(at: time)
-        }
+        .animation(.easeInOut(duration: 0.3), value: viewModel.showPrompt)
         .task {
             viewModel.bind(pointsStore: pointsStore)
         }
-        .onChange(of: scenePhase) { phase in
+        .onValueChange(of: scenePhase) { phase in
             switch phase {
             case .active:
                 viewModel.appDidBecomeActive()
@@ -194,7 +143,7 @@ struct PlayerView: View {
                 break
             }
         }
-        .onChange(of: viewModel.handsFreeNeedsSettings) { needsSettings in
+        .onValueChange(of: viewModel.handsFreeNeedsSettings) { needsSettings in
             showHandsFreePermissionAlert = needsSettings
         }
         .alert("Hands-Free Needs Permission", isPresented: $showHandsFreePermissionAlert) {
@@ -216,9 +165,11 @@ struct PlayerView: View {
                 HStack {
                     Text(viewModel.showPrompt ? "Earlier Check-Ins" : "Your Check-Ins")
                         .font(AgoraTheme.cardTitleFont)
-                        .foregroundColor(AgoraTheme.ink)
+                        .foregroundStyle(AgoraTheme.ink)
+                        .accessibilityAddTraits(.isHeader)
                     Spacer()
                     AgoraTag(text: "\(viewModel.queuedPrompts.count)")
+                        .accessibilityLabel("\(viewModel.queuedPrompts.count) check-ins")
                 }
 
                 ForEach(Array(viewModel.queuedPrompts.enumerated()), id: \.element.id) { index, prompt in
@@ -230,48 +181,52 @@ struct PlayerView: View {
                                   ? "questionmark.circle"
                                   : "checkmark.circle.fill")
                                 .font(.system(size: 20, weight: .semibold))
-                                .foregroundColor(playerAccent)
+                                .foregroundStyle(playerAccent)
+                                .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(spacing: 6) {
                                     Text(index == 0 && !viewModel.showPrompt ? "Most Recent" : "Previous Prompt")
                                         .font(AgoraTheme.tagFont)
-                                        .foregroundColor(AgoraTheme.inkMuted)
+                                        .foregroundStyle(AgoraTheme.inkMuted)
 
-                                    Text(formatTime(prompt.timestampSeconds))
+                                    Text(PlaybackTimeFormat.clock(viewModel.checkInTime(for: prompt)))
                                         .font(AgoraTheme.tagFont)
-                                        .foregroundColor(AgoraTheme.inkMuted)
+                                        .monospacedDigit()
+                                        .foregroundStyle(AgoraTheme.inkMuted)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
                                         .background(Capsule().fill(AgoraTheme.tagBackground))
-                                        .accessibilityLabel("Asked at \(formatTime(prompt.timestampSeconds))")
+                                        .accessibilityLabel("Asked at \(PlaybackTimeFormat.spoken(viewModel.checkInTime(for: prompt)))")
                                 }
                                 Text(prompt.question)
                                     .font(AgoraTheme.bodyFont)
-                                    .foregroundColor(AgoraTheme.ink)
+                                    .foregroundStyle(AgoraTheme.ink)
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
 
                                 if let response = viewModel.response(for: prompt) {
-                                    Text(response.score.map { "Score \($0)/100 - Tap to review or revise" }
-                                         ?? "Draft saved - Tap to continue")
-                                        .font(AgoraTheme.tagFont)
-                                        .foregroundColor(AgoraTheme.inkMuted)
+                                    Text(response.score.map { "Score \($0)/100 · Tap to review or revise" }
+                                         ?? "Draft saved · Tap to continue")
+                                        .font(AgoraTheme.footnoteFont)
+                                        .foregroundStyle(AgoraTheme.inkMuted)
                                 } else {
                                     Text("Tap to answer")
-                                        .font(AgoraTheme.tagFont)
-                                        .foregroundColor(AgoraTheme.inkMuted)
+                                        .font(AgoraTheme.footnoteFont)
+                                        .foregroundStyle(AgoraTheme.inkMuted)
                                 }
                             }
 
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(AgoraTheme.inkMuted)
+                                .foregroundStyle(AgoraTheme.inkMuted)
+                                .accessibilityHidden(true)
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
 
                     if index < viewModel.queuedPrompts.count - 1 {
                         Divider()
@@ -280,20 +235,6 @@ struct PlayerView: View {
             }
         }
         .padding(.horizontal, 16)
-    }
-
-    private var scheduledPromptTimes: [Prompt] {
-        viewModel.episode.prompts
-            .filter { $0.timestampSeconds.isFinite }
-            .sorted { $0.timestampSeconds < $1.timestampSeconds }
-    }
-
-    private func formatTime(_ seconds: Double) -> String {
-        guard seconds.isFinite else { return "0:00" }
-        let intSeconds = Int(seconds)
-        let minutes = intSeconds / 60
-        let remainingSeconds = intSeconds % 60
-        return String(format: "%d:%02d", minutes, remainingSeconds)
     }
 
     /// Complete Hands-Free repaints the Now Playing controls; the rest of the
@@ -305,7 +246,131 @@ struct PlayerView: View {
     private var playerAccentGradient: LinearGradient {
         viewModel.drivingModeEnabled ? AgoraTheme.handsFreeAccentGradient : AgoraTheme.accentGradient
     }
+}
 
+/// Times as listeners expect them: "4:05", "1:02:09", and full words for VoiceOver.
+enum PlaybackTimeFormat {
+    static func clock(_ seconds: Double) -> String {
+        let total = seconds.isFinite ? max(Int(seconds), 0) : 0
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let remainder = total % 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, remainder)
+            : String(format: "%d:%02d", minutes, remainder)
+    }
+
+    static func spoken(_ seconds: Double) -> String {
+        let total = seconds.isFinite ? max(Int(seconds), 0) : 0
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = total >= 3600 ? [.hour, .minute, .second] : [.minute, .second]
+        formatter.zeroFormattingBehavior = .dropLeading
+        return formatter.string(from: TimeInterval(total)) ?? clock(seconds)
+    }
+}
+
+/// The parts of the player that move with the clock. Only this view observes the
+/// position, so the rest of the screen stays still during playback.
+private struct PlaybackProgressSection: View {
+    @ObservedObject var audio: AudioPlayerManager
+    let viewModel: PlayerViewModel
+    let tint: Color
+    @State private var scrubPosition = 0.0
+    @State private var isScrubbing = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            PodcastProgressSlider(
+                tintColor: tint,
+                value: Binding(
+                    get: { isScrubbing ? scrubPosition : audio.currentTime },
+                    set: { scrubPosition = $0 }
+                ),
+                range: 0...max(audio.duration, 1),
+                accessibilityValue: "\(PlaybackTimeFormat.spoken(displayedTime)) of \(PlaybackTimeFormat.spoken(audio.duration))",
+                onEditingChanged: { editing in
+                    if editing {
+                        scrubPosition = audio.currentTime
+                        isScrubbing = true
+                    } else {
+                        viewModel.seek(to: scrubPosition)
+                        isScrubbing = false
+                    }
+                },
+                onAccessibilityStep: { direction in
+                    viewModel.skip(by: direction > 0 ? 15 : -15)
+                }
+            )
+            .frame(height: 32)
+
+            HStack {
+                Text(PlaybackTimeFormat.clock(displayedTime))
+                Spacer()
+                Text("-" + PlaybackTimeFormat.clock(max(audio.duration - displayedTime, 0)))
+            }
+            .font(AgoraTheme.tagFont)
+            .monospacedDigit()
+            .foregroundStyle(AgoraTheme.inkMuted)
+            .padding(.top, -6)
+            .accessibilityHidden(true)
+
+            if let playbackError = audio.playbackError {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Label(playbackError, systemImage: "exclamationmark.triangle.fill")
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.destructive)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Retry") {
+                        viewModel.retryPlayback()
+                    }
+                    .font(AgoraTheme.buttonFont)
+                    .foregroundStyle(AgoraTheme.accentText)
+                    .agoraMinimumTapTarget()
+                    .accessibilityHint("Reconnects to the episode audio at your place")
+                }
+            } else if audio.isBuffering {
+                ProgressView("Buffering audio...")
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            if !scheduledCheckIns.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(scheduledCheckIns, id: \.prompt.id) { checkIn in
+                            let hasPassed = audio.currentTime >= checkIn.time
+                            Text(PlaybackTimeFormat.clock(checkIn.time))
+                                .font(AgoraTheme.tagFont)
+                                .monospacedDigit()
+                                .foregroundStyle(hasPassed ? AgoraTheme.inkOnAccent : AgoraTheme.inkMuted)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(hasPassed ? tint : AgoraTheme.tagBackground))
+                                .accessibilityLabel("Check-in at \(PlaybackTimeFormat.spoken(checkIn.time))\(hasPassed ? ", passed" : "")")
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Check-in times")
+            }
+        }
+    }
+
+    private var displayedTime: Double {
+        isScrubbing ? scrubPosition : audio.currentTime
+    }
+
+    /// Each chip shows when its check-in will actually pause the podcast, which can be
+    /// later than the question's timestamp once the supporting passage is aligned.
+    private var scheduledCheckIns: [(prompt: Prompt, time: Double)] {
+        viewModel.episode.prompts
+            .filter { $0.timestampSeconds.isFinite }
+            .map { (prompt: $0, time: viewModel.checkInTime(for: $0)) }
+            .sorted { $0.time < $1.time }
+    }
 }
 
 #if canImport(UIKit)
@@ -313,7 +378,9 @@ private struct PodcastProgressSlider: UIViewRepresentable {
     let tintColor: Color
     @Binding var value: Double
     let range: ClosedRange<Double>
+    let accessibilityValue: String
     let onEditingChanged: (Bool) -> Void
+    let onAccessibilityStep: (Int) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(value: $value, onEditingChanged: onEditingChanged)
@@ -325,6 +392,8 @@ private struct PodcastProgressSlider: UIViewRepresentable {
         slider.minimumTrackTintColor = UIColor(tintColor)
         slider.maximumTrackTintColor = UIColor(AgoraTheme.progressTrack)
         slider.thumbTintColor = .white
+        slider.accessibilityLabel = "Episode position"
+        slider.accessibilityHint = "Swipe up or down to skip 15 seconds."
         slider.addTarget(context.coordinator, action: #selector(Coordinator.editingBegan(_:)), for: .touchDown)
         slider.addTarget(context.coordinator, action: #selector(Coordinator.valueChanged(_:)), for: .valueChanged)
         slider.addTarget(
@@ -332,26 +401,34 @@ private struct PodcastProgressSlider: UIViewRepresentable {
             action: #selector(Coordinator.editingEnded(_:)),
             for: [.touchUpInside, .touchUpOutside, .touchCancel]
         )
+        context.coordinator.lastTint = tintColor
         return slider
     }
 
     func updateUIView(_ slider: PodcastUISlider, context: Context) {
         context.coordinator.value = $value
         context.coordinator.onEditingChanged = onEditingChanged
+        slider.onAccessibilityStep = onAccessibilityStep
+        slider.accessibilityValue = accessibilityValue
         slider.minimumValue = Float(range.lowerBound)
         slider.maximumValue = Float(range.upperBound)
-        UIView.animate(withDuration: 0.4) {
-            slider.minimumTrackTintColor = UIColor(tintColor)
+        // Animate only a real color change (hands-free on or off), not every redraw.
+        if context.coordinator.lastTint != tintColor {
+            context.coordinator.lastTint = tintColor
+            UIView.animate(withDuration: 0.4) {
+                slider.minimumTrackTintColor = UIColor(tintColor)
+            }
         }
-        slider.maximumTrackTintColor = UIColor(AgoraTheme.progressTrack)
         if !slider.isTracking {
             slider.setValue(Float(min(max(value, range.lowerBound), range.upperBound)), animated: false)
         }
     }
 
+    @MainActor
     final class Coordinator: NSObject {
         var value: Binding<Double>
         var onEditingChanged: (Bool) -> Void
+        var lastTint: Color?
 
         init(value: Binding<Double>, onEditingChanged: @escaping (Bool) -> Void) {
             self.value = value
@@ -374,9 +451,21 @@ private struct PodcastProgressSlider: UIViewRepresentable {
 }
 
 private final class PodcastUISlider: UISlider {
+    /// VoiceOver's adjust gesture never sends touch-up, so it skips by 15 seconds
+    /// directly instead of moving the thumb by a tenth of the episode.
+    var onAccessibilityStep: ((Int) -> Void)?
+
     override func trackRect(forBounds bounds: CGRect) -> CGRect {
         let defaultRect = super.trackRect(forBounds: bounds)
         return CGRect(x: defaultRect.minX, y: bounds.midY - 2, width: defaultRect.width, height: 4)
+    }
+
+    override func accessibilityIncrement() {
+        onAccessibilityStep?(1)
+    }
+
+    override func accessibilityDecrement() {
+        onAccessibilityStep?(-1)
     }
 }
 #endif
@@ -387,7 +476,7 @@ struct PlaybackSettingsView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
                 AgoraBackgroundView()
 
@@ -405,11 +494,11 @@ struct PlaybackSettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .foregroundColor(AgoraTheme.accent)
+                        .fontWeight(.semibold)
                 }
             }
         }
-        .navigationViewStyle(.stack)
+        .tint(AgoraTheme.accentText)
     }
 
     private var interactiveSettings: some View {
@@ -417,11 +506,11 @@ struct PlaybackSettingsView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Interactive Prompts")
                     .font(AgoraTheme.cardTitleFont)
-                    .foregroundColor(AgoraTheme.ink)
+                    .foregroundStyle(AgoraTheme.ink)
 
                 Text("Pause at the best moments in the episode for AI-guided reflection.")
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
 
                 Toggle(
                     "Enable Interactive Prompts",
@@ -431,8 +520,8 @@ struct PlaybackSettingsView: View {
                     )
                 )
                 .font(AgoraTheme.bodyFont)
-                .foregroundColor(AgoraTheme.ink)
-                .toggleStyle(SwitchToggleStyle(tint: AgoraTheme.accent))
+                .foregroundStyle(AgoraTheme.ink)
+                .toggleStyle(SwitchToggleStyle(tint: AgoraTheme.accentText))
 
                 if viewModel.interactiveModeEnabled {
                     Divider()
@@ -449,11 +538,11 @@ struct PlaybackSettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Feedback After Each Answer")
                 .font(AgoraTheme.cardTitleFont)
-                .foregroundColor(AgoraTheme.ink)
+                .foregroundStyle(AgoraTheme.ink)
 
             Text(feedbackDetailDescription)
-                .font(AgoraTheme.tagFont)
-                .foregroundColor(AgoraTheme.inkMuted)
+                .font(AgoraTheme.footnoteFont)
+                .foregroundStyle(AgoraTheme.inkMuted)
 
             Slider(
                 value: Binding(
@@ -465,7 +554,7 @@ struct PlaybackSettingsView: View {
                 in: 0...2,
                 step: 1
             )
-            .tint(AgoraTheme.accent)
+            .tint(AgoraTheme.accentText)
             .accessibilityLabel("Feedback detail")
             .accessibilityValue(feedbackDetailAccessibilityValue)
 
@@ -477,7 +566,7 @@ struct PlaybackSettingsView: View {
                 Text("A Lot")
             }
             .font(AgoraTheme.tagFont)
-            .foregroundColor(AgoraTheme.inkMuted)
+            .foregroundStyle(AgoraTheme.inkMuted)
         }
     }
 
@@ -485,11 +574,11 @@ struct PlaybackSettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Analysis Of Your Answers")
                 .font(AgoraTheme.cardTitleFont)
-                .foregroundColor(AgoraTheme.ink)
+                .foregroundStyle(AgoraTheme.ink)
 
             Text(answerAnalysisDescription)
-                .font(AgoraTheme.tagFont)
-                .foregroundColor(AgoraTheme.inkMuted)
+                .font(AgoraTheme.footnoteFont)
+                .foregroundStyle(AgoraTheme.inkMuted)
 
             Slider(
                 value: Binding(
@@ -501,7 +590,7 @@ struct PlaybackSettingsView: View {
                 in: 0...2,
                 step: 1
             )
-            .tint(AgoraTheme.accent)
+            .tint(AgoraTheme.accentText)
             .accessibilityLabel("Answer analysis depth")
             .accessibilityValue(answerAnalysisAccessibilityValue)
 
@@ -513,7 +602,7 @@ struct PlaybackSettingsView: View {
                 Text("Deepest")
             }
             .font(AgoraTheme.tagFont)
-            .foregroundColor(AgoraTheme.inkMuted)
+            .foregroundStyle(AgoraTheme.inkMuted)
         }
     }
 
@@ -522,15 +611,15 @@ struct PlaybackSettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Complete Hands-Free")
                     .font(AgoraTheme.cardTitleFont)
-                    .foregroundColor(AgoraTheme.ink)
+                    .foregroundStyle(AgoraTheme.ink)
 
                 Text("Prompts are read aloud. Speak your answer, then hear your score and corrections automatically. Turn this on from the player screen.")
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
 
                 Text("Say \"Repeat the question,\" \"Start over,\" or \"Skip this question\" at any time.")
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
 
                 Divider()
 
@@ -538,14 +627,14 @@ struct PlaybackSettingsView: View {
 
                 #if targetEnvironment(simulator)
                 Text("Testing on Mac: in Simulator, choose I/O > Audio Input > Mac microphone.")
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.accent)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.accentText)
                 #endif
 
                 if !viewModel.drivingStatusText.isEmpty {
                     Text(viewModel.drivingStatusText)
-                        .font(AgoraTheme.tagFont)
-                        .foregroundColor(viewModel.drivingModeEnabled ? AgoraTheme.accent : .red)
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(viewModel.drivingModeEnabled ? AgoraTheme.accentText : AgoraTheme.destructive)
                 }
 
                 if viewModel.handsFreeNeedsSettings {
@@ -568,8 +657,8 @@ struct PlaybackSettingsView: View {
         if let selectedVoice = selectedNarrationVoice {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Narrator")
-                    .font(AgoraTheme.tagFont.weight(.bold))
-                    .foregroundColor(AgoraTheme.ink)
+                    .font(AgoraTheme.footnoteFont.weight(.bold))
+                    .foregroundStyle(AgoraTheme.ink)
 
                 Menu {
                     ForEach(viewModel.narrationVoiceOptions) { option in
@@ -587,29 +676,32 @@ struct PlaybackSettingsView: View {
                     HStack(spacing: 10) {
                         Text(selectedVoice.name)
                             .font(AgoraTheme.bodyFont.weight(.semibold))
-                            .foregroundColor(AgoraTheme.ink)
+                            .foregroundStyle(AgoraTheme.ink)
                             .lineLimit(1)
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(AgoraTheme.accent)
+                            .foregroundStyle(AgoraTheme.accentText)
+                            .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .background(Color.white.opacity(0.68))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(AgoraTheme.cardStroke, lineWidth: 1)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.white.opacity(0.68))
                     )
-                    .cornerRadius(12)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(AgoraTheme.ink.opacity(0.12), lineWidth: 1)
+                    )
                 }
                 .accessibilityLabel("Narrator voice")
                 .accessibilityValue(selectedVoice.name)
 
                 Text(selectedVoice.detail)
-                    .font(AgoraTheme.tagFont)
-                    .foregroundColor(AgoraTheme.inkMuted)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
 
                 HStack(spacing: 16) {
                     Button {
@@ -618,15 +710,17 @@ struct PlaybackSettingsView: View {
                         Label("Preview Voice", systemImage: "speaker.wave.2.fill")
                     }
                     .disabled(viewModel.drivingPromptState != .idle)
+                    .agoraMinimumTapTarget()
 
                     if viewModel.selectedNarrationVoiceID != NarrationVoiceOption.automaticID {
                         Button("Use Natural AI Voice") {
                             viewModel.selectedNarrationVoiceID = NarrationVoiceOption.automaticID
                         }
+                        .agoraMinimumTapTarget()
                     }
                 }
-                .font(AgoraTheme.tagFont.weight(.semibold))
-                .foregroundColor(AgoraTheme.accent)
+                .font(AgoraTheme.footnoteFont.weight(.semibold))
+                .foregroundStyle(AgoraTheme.accentText)
             }
         }
     }

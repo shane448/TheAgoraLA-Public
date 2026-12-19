@@ -106,7 +106,7 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertTrue(predicate(), file: file, line: line)
     }
 
-    private func makeHarness(handsFree: Bool = true) async throws -> Harness {
+    private func makeHarness(handsFree: Bool = true, reachFirstPrompt: Bool = true) async throws -> Harness {
         let speech = StubSpeech(), narrator = StubNarrator(), grader = StubGrader(), clock = TestClock()
         let vm = PlayerViewModel(speechManager: speech, aiService: grader, narrator: narrator, now: { clock.date })
         models.append(vm)
@@ -132,10 +132,12 @@ final class PlaybackFlowTests: XCTestCase {
         let points = PointsStore()
         vm.bind(pointsStore: points)
         vm.audioManager.play()
-        vm.checkForPrompt(at: 3)
-        XCTAssertTrue(vm.showPrompt)
-        XCTAssertTrue(vm.audioManager.playbackIsHeld)
-        XCTAssertFalse(vm.audioManager.isPlaying)
+        if reachFirstPrompt {
+            vm.checkForPrompt(at: 3)
+            XCTAssertTrue(vm.showPrompt)
+            XCTAssertTrue(vm.audioManager.playbackIsHeld)
+            XCTAssertFalse(vm.audioManager.isPlaying)
+        }
         return Harness(vm: vm, speech: speech, narrator: narrator, grader: grader, points: points, clock: clock, prompt: prompt)
     }
 
@@ -469,6 +471,28 @@ final class PlaybackFlowTests: XCTestCase {
         h.narrator.finish()
         await eventually { h.speech.isRecording }
         XCTAssertTrue(h.vm.audioManager.playbackIsHeld)
+    }
+
+    // Check-ins fire only when playback crosses them continuously. Before this, a seek
+    // past several check-ins asked the last one at once, about a passage the listener
+    // skipped. Now anything skipped is saved to "Your Check-Ins" for later.
+    func testSeekingPastACheckInQueuesItWithoutPausing() async throws {
+        let h = try await makeHarness(reachFirstPrompt: false)
+        h.vm.seek(to: 6)
+        h.vm.checkForPrompt(at: 6.2)
+        XCTAssertFalse(h.vm.showPrompt)
+        XCTAssertFalse(h.vm.audioManager.playbackIsHeld)
+        XCTAssertEqual(h.vm.queuedPrompts.map(\.id), [h.prompt.id])
+        XCTAssertTrue(h.narrator.readings.isEmpty)
+    }
+
+    func testJumpThatSkipsACheckInWithoutSeekingQueuesIt() async throws {
+        let h = try await makeHarness(reachFirstPrompt: false)
+        h.vm.checkForPrompt(at: 0.6)
+        // A restored position or stalled clock jumps well past the check-in.
+        h.vm.checkForPrompt(at: 7)
+        XCTAssertFalse(h.vm.showPrompt)
+        XCTAssertEqual(h.vm.queuedPrompts.map(\.id), [h.prompt.id])
     }
 
     func testBundledSampleEpisodeIsReadyWithoutAnAIAccount() throws {
