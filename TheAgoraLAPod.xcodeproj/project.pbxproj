@@ -359,7 +359,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				AGORA_API_BASE_URL = "";
-				AGORA_FREE_CREDITS_URL = "";
+				AGORA_FREE_CREDITS_URL = "https://agora-pod-free-credits.agorala.workers.dev";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -383,7 +383,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				AGORA_API_BASE_URL = "";
-				AGORA_FREE_CREDITS_URL = "";
+				AGORA_FREE_CREDITS_URL = "https://agora-pod-free-credits.agorala.workers.dev";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;

@@ -25,5 +25,5 @@ APPLE_TEAM_ID = "46YPJ6ZY6P"
 [[d1_databases]]
 binding = "DB"
 database_name = "agora-pod-free-credits"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "6958e598-2730-4c8a-8fe8-28ab55835813"
 migrations_dir = "migrations"
