@@ -52,6 +52,8 @@ enum AgoraTheme {
     /// Bronze dark enough for text and small icons on parchment and cards (about 5:1).
     static let accentText = bronzeText
     static let destructive = terracotta
+    /// Terracotta dark enough for small warning text on parchment and cards (about 5.8:1).
+    static let destructiveText = terracottaText
     static let handsFreeAccent = lapis
     static let progressTrack = obsidian.opacity(0.20)
     static let shadow = Color.black.opacity(0.15)
@@ -98,6 +100,7 @@ enum AgoraTheme {
     private static let bronzeDeep = Color(red: 0.62, green: 0.40, blue: 0.14)
     private static let bronzeText = Color(red: 0.55, green: 0.36, blue: 0.12)
     private static let terracotta = Color(red: 0.74, green: 0.33, blue: 0.23)
+    private static let terracottaText = Color(red: 0.64, green: 0.25, blue: 0.17)
     // Built like the bronze/terracotta pair: saturation held steady and the hue
     // swept, rather than one hue darkened, so the blue catches light the way the
     // orange does instead of reading as a solid slab.

@@ -37,6 +37,13 @@ struct AIAccountView: View {
     @FocusState private var isAPIKeyFocused: Bool
     @ScaledMetric(relativeTo: .caption) private var stepCircleSize: CGFloat = 34
 
+    private var appVersionLabel: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "Version \(version) (\(build))"
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -528,6 +535,9 @@ struct AIAccountView: View {
                 }
                 .font(AgoraTheme.footnoteFont.weight(.semibold))
                 .tint(AgoraTheme.accentText)
+                Text(appVersionLabel)
+                    .font(AgoraTheme.tagFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
                 if CloudAnalysisClient.isConfigured {
                     Button("Delete My Cloud Data", role: .destructive) {
                         confirmCloudDeletion = true

@@ -1183,7 +1183,7 @@ struct PodcastBacklogView: View {
                                     removeDraft(id: draft.id)
                                 } label: {
                                     Image(systemName: "minus.circle")
-                                        .foregroundStyle(AgoraTheme.destructive)
+                                        .foregroundStyle(AgoraTheme.destructiveText)
                                         .frame(width: 44, height: 44)
                                         .contentShape(Rectangle())
                                 }
@@ -1434,7 +1434,7 @@ private struct PodcastBacklogRow: View {
                             .foregroundStyle(AgoraTheme.ink)
                         Text(item.status.title)
                             .font(AgoraTheme.footnoteFont.weight(.semibold))
-                            .foregroundStyle(item.status == .failed ? AgoraTheme.destructive : AgoraTheme.accentText)
+                            .foregroundStyle(item.status == .failed ? AgoraTheme.destructiveText : AgoraTheme.accentText)
                         if let sourceLabel {
                             Text(sourceLabel)
                                 .font(AgoraTheme.footnoteFont)
@@ -1540,7 +1540,7 @@ private struct PodcastBacklogRow: View {
         } else {
             Image(systemName: item.status == .complete ? "checkmark.circle.fill" : item.status == .failed ? "exclamationmark.triangle.fill" : "clock.fill")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(item.status == .failed ? AgoraTheme.destructive : AgoraTheme.accentText)
+                .foregroundStyle(item.status == .failed ? AgoraTheme.destructiveText : AgoraTheme.accentText)
                 .accessibilityHidden(true)
         }
     }

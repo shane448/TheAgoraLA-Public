@@ -102,7 +102,7 @@ struct AgoraOutlineButtonStyle: ButtonStyle {
     var role: ButtonRole?
 
     func makeBody(configuration: Configuration) -> some View {
-        let tint = role == .destructive ? AgoraTheme.destructive : AgoraTheme.ink
+        let tint = role == .destructive ? AgoraTheme.destructiveText : AgoraTheme.ink
         configuration.label
             .font(AgoraTheme.buttonFont)
             .foregroundStyle(tint)

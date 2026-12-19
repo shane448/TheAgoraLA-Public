@@ -97,8 +97,8 @@ struct ContentView: View {
             }
             // Both notifications can be posted from networking code off the main
             // thread; account state must only change on the main thread.
-            .onReceive(NotificationCenter.default.publisher(for: .aiConnectionInvalidated).receive(on: DispatchQueue.main)) { _ in
-                aiAccount.invalidateConnection()
+            .onReceive(NotificationCenter.default.publisher(for: .aiConnectionInvalidated).receive(on: DispatchQueue.main)) { notification in
+                aiAccount.invalidateConnection(matching: notification)
             }
             .onReceive(NotificationCenter.default.publisher(for: .agoraFreeCreditsUsedUp).receive(on: DispatchQueue.main)) { _ in
                 aiAccount.markFreeCreditsUsedUp()

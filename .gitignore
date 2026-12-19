@@ -77,3 +77,6 @@ Backend/coverage/
 
 # Cloudflare Wrangler local state
 .wrangler/
+
+# Claude Code agent worktrees
+.claude/worktrees/
