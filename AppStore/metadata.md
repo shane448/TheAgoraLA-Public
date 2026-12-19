@@ -5,7 +5,7 @@
 - App name: Agora Interactive Podcast
 - Bundle ID: com.theagora.la
 - SKU: THEAGORALA-IOS-001
-- Version: 1.0.3 (build 6)
+- Version: 1.0.5 (build 8)
 - Primary language: English (U.S.)
 - Primary category: Education
 - Secondary category: Entertainment
@@ -25,9 +25,9 @@ Keywords (100 characters maximum):
 
 podcast,learning,quiz,transcript,listening,recall,education,audio,comprehension,AI
 
-Description:
+Description (as live in App Store Connect for 1.0.5):
 
-Agora Interactive Podcast helps you listen with purpose.
+The Agora LA helps you listen with purpose.
 
 Paste a podcast link and Agora imports the episode details, creates a concise listener-facing brief, and gives you access to the full transcript. Its AI reads the complete episode before selecting a small set of difficult but fair questions about the ideas, arguments, examples, and conclusions that matter most.
 
@@ -35,21 +35,27 @@ Answer in your own words and receive a clear score plus specific feedback about 
 
 WHAT YOU CAN DO
 
-- Try a built-in sample episode with questions ready, no AI account needed
-- Paste public podcast and episode links, including Spotify and Apple Podcasts links
-- Import episode titles and available podcast details
-- Generate a concise, useful episode brief
-- View the full transcript
-- Study with questions created specifically for that episode
-- Type or speak an answer
-- Receive AI feedback based on the podcast-supported answer
-- Track Agora Points and progress through achievement levels
+• Try a built-in sample episode with questions ready, no AI account needed
+• Paste public podcast and episode links, including Spotify and Apple Podcasts links
+• Import episode titles and available podcast details
+• Generate a concise, useful episode brief
+• View the full transcript
+• Study with questions created specifically for that episode
+• Type or speak an answer
+• Receive AI feedback based on the podcast-supported answer
+• Track Agora Points and progress through achievement levels
 
-BRING YOUR OWN AI
+FREE, LISTENER-CONTROLLED AI
 
-Connect your own OpenRouter account to power transcript analysis and answer feedback. Keep control of your provider access and usage. Agora does not include an AI allowance; provider usage can incur separate charges under your provider account. ChatGPT and Claude consumer subscriptions do not include OpenRouter API credits.
+The Agora is fully free and contains no in-app purchases, subscriptions, or paid feature unlocks. Try the built-in sample episode anytime without an account. New listeners also get free AI credits from The Agora LA, so your first podcast imports work with no setup. When they are used up, connect your own OpenRouter account, which gives you access to AI models from many companies. Any provider usage relationship is directly between you and that provider; The Agora does not sell credits or receive payment.
 
 Podcast availability depends on the publisher and whether the episode page, feed, transcript, or audio is publicly accessible. AI can make mistakes, so use the full transcript to verify important details.
+
+What's New in This Version (1.0.5):
+
+New listeners now get free AI credits from The Agora LA: import and analyze your first podcasts with no setup. When the free credits are used up, connect your own AI in about a minute.
+
+Also new: a fresh app icon, steadier playback that resumes after calls and headphone changes, check-ins that no longer interrupt when you skip ahead, lock-screen controls for hands-free check-ins, and more reliable voice answers.
 
 ## URLs
 
@@ -85,5 +91,5 @@ Use the highest accepted size for each family. Apple currently accepts 1-10 scre
 
 - Price: Free
 - Availability: United States first, then expand after support and cost telemetry are stable.
-- Release: Manually release this version after approval.
+- Release: Automatically release this version after approval.
 - Pre-order: Off
