@@ -16,8 +16,8 @@ their own OpenRouter account.
    new OpenRouter key with a spending `limit` of `FREE_ALLOWANCE_USD`.
 3. The app stores that capped key in the Keychain and uses it exactly like a
    listener's own key. All AI traffic goes from the phone straight to OpenRouter.
-4. When the cap is spent, OpenRouter refuses the key. The app shows "Free AI
-   Credits Used Up" and sends the listener to connect their own AI.
+4. When the cap is spent, OpenRouter refuses the key. The app shows "Free Credits
+   Used" and sends the listener to connect their own AI.
 
 The Agora can never be charged more than its OpenRouter balance. Keep
 auto top-up **off** in OpenRouter so the balance is the hard ceiling.
@@ -29,7 +29,7 @@ install returns a replacement key that has only the old key's remaining balance.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `FREE_ALLOWANCE_USD` | `1.00` | Dollars of AI usage per new listener |
+| `FREE_ALLOWANCE_USD` | `2.00` | Dollars of AI usage per new listener (about five lessons; $60 covers about 30 listeners) |
 | `MAX_NEW_LISTENERS_PER_DAY` | `50` | New listeners accepted per UTC day |
 | `MAX_NEW_LISTENERS_PER_NETWORK_PER_DAY` | `25` | New listeners per network per day (events share Wi-Fi) |
 | `REQUIRE_DEVICE_CHECK` | `true` | Refuse claims until DeviceCheck is configured |

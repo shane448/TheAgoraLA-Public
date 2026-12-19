@@ -18,8 +18,8 @@ const MAXIMUM_REISSUES = 5;
 const MESSAGES = {
   unavailable: "Free AI credits are temporarily unavailable. Please try again in a few minutes, or connect your own AI.",
   badRequest: "This version of the app could not request free credits. Please update the app.",
-  used: "Your free AI credits from The Agora are used up. Connect your own AI to keep going.",
-  deviceUsed: "This device has already used its free AI credits from The Agora. Connect your own AI to keep going.",
+  used: "You've used the free AI credits provided by The Agora LA. To keep using the app, please connect your own AI.",
+  deviceUsed: "This device has already used the free AI credits provided by The Agora LA. To keep using the app, please connect your own AI.",
   deviceRequired: "Free AI credits from The Agora need a real iPhone or iPad. Connect your own AI to continue.",
   programDone: "The Agora's free AI credits have all been given out. Connect your own AI to keep going.",
   busyToday: "The Agora's free AI credits for today have all been given out. Try again tomorrow, or connect your own AI now.",
@@ -157,7 +157,7 @@ function readSettings(env) {
     return Number.isFinite(parsed) && parsed >= minimum ? parsed : fallback;
   };
   return {
-    allowance: number(env.FREE_ALLOWANCE_USD, 1, 0.01),
+    allowance: number(env.FREE_ALLOWANCE_USD, 2, 0.01),
     // Zero pauses new listeners; existing listeners keep their keys.
     maxPerDay: Math.floor(number(env.MAX_NEW_LISTENERS_PER_DAY, 50, 0)),
     maxPerNetworkPerDay: Math.floor(number(env.MAX_NEW_LISTENERS_PER_NETWORK_PER_DAY, 25, 0)),

@@ -298,7 +298,7 @@ final class AIService: AnswerEvaluating, Sendable {
             case .insufficientCredits:
                 return "Your AI account is connected, but the provider reported that it needs credits. This is an offline estimate."
             case .freeCreditsUsedUp:
-                return "Your free AI credits from The Agora are used up, so this is an offline estimate. Connect your own AI in AI Setup for full AI grading."
+                return "You've used the free AI credits provided by The Agora LA, so this is an offline estimate. Connect your own AI in AI Setup for full AI grading."
             case .authenticationExpired:
                 return "Your saved AI sign-in has expired. This is an offline estimate until you reconnect."
             case .service, .invalidResponse, .audioUnavailable, .audioTooLarge:

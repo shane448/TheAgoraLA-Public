@@ -43,7 +43,7 @@ enum AgoraFreeCredits {
         }
     }
 
-    static let usedUpMessage = "Your free AI credits from The Agora are used up. Connect your own AI to keep going."
+    static let usedUpMessage = "You've used the free AI credits provided by The Agora LA. To keep using the app, please connect your own AI."
     private static let temporaryMessage = "Free AI credits could not be started right now. Please try again in a few minutes, or connect your own AI."
     private static let endedCodes: Set<String> = [
         "free_credits_used", "device_already_claimed", "device_check_required", "program_exhausted",

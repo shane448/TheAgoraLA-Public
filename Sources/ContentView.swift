@@ -103,7 +103,7 @@ struct ContentView: View {
             .onReceive(NotificationCenter.default.publisher(for: .agoraFreeCreditsUsedUp).receive(on: DispatchQueue.main)) { _ in
                 aiAccount.markFreeCreditsUsedUp()
             }
-            .alert("Free AI Credits Used Up", isPresented: Binding(
+            .alert("Free Credits Used", isPresented: Binding(
                 get: {
                     aiAccount.freeCreditsNoticePending && !aiAccount.isConnected
                         && !showEditor && !showAIAccount && !showPlaybackSettings
@@ -136,13 +136,12 @@ struct ContentView: View {
     }
 
     private var freeCreditsUsedUpExplanation: String {
-        let covered = aiAccount.freeCreditsAllowanceUSD.map { "your first \(AgoraFreeCredits.formatted($0)) of" } ?? "your first"
-        return "The Agora covered \(covered) AI usage, and those free credits are now used up. Connect your own AI account to keep analyzing episodes and grading answers. It takes about a minute."
+        "\(AgoraFreeCredits.usedUpMessage) It takes about a minute."
     }
 
     private var aiSetupTitle: String {
         if aiAccount.canStartFreeCredits { return "Free AI Credits Included" }
-        if aiAccount.freeCreditsUsedUp { return "Free AI Credits Used Up" }
+        if aiAccount.freeCreditsUsedUp { return "Free Credits Used" }
         return "Connect Your AI"
     }
 
@@ -151,7 +150,7 @@ struct ContentView: View {
             return "The Agora covers your first AI usage, with no account or setup. Import a podcast to begin."
         }
         if aiAccount.freeCreditsUsedUp {
-            return "The Agora's free AI credits for you are used up. Connect your own AI account to keep going. It takes about a minute."
+            return "\(AgoraFreeCredits.usedUpMessage) It takes about a minute."
         }
         return "Connect a personal AI provider account. The Agora is free and never sells credits or receives payment for AI usage."
     }
@@ -175,7 +174,7 @@ struct ContentView: View {
         case .freeCredits:
             return "\(what) The Agora covers your first AI usage, so there's no account or setup. Or start with the sample episode."
         case .usedUp:
-            return "Your free AI credits from The Agora are used up. Connect your own AI account to import more podcasts. It takes about a minute. The sample episode needs no AI."
+            return "You've used the free AI credits provided by The Agora LA. To keep importing podcasts, please connect your own AI. It takes about a minute. The sample episode needs no AI."
         case .needsOwnAI:
             return "\(what) Importing uses your own AI account, which takes about a minute to connect. The sample episode needs no AI account."
         }

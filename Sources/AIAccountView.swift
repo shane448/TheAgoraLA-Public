@@ -173,7 +173,7 @@ struct AIAccountView: View {
                         .buttonStyle(AgoraPillButtonStyle())
                     }
                 } else {
-                    Label("Free AI Credits Used Up", systemImage: "exclamationmark.circle.fill")
+                    Label("Free Credits Used", systemImage: "exclamationmark.circle.fill")
                         .font(AgoraTheme.cardTitleFont)
                         .foregroundStyle(AgoraTheme.ink)
                     Text(providerAccount.freeCreditsMessage ?? AgoraFreeCredits.usedUpMessage)

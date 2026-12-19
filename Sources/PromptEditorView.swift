@@ -150,7 +150,7 @@ struct PromptEditorView: View {
         } message: {
             Text("Paste one complete podcast page, public RSS feed, or direct audio link.")
         }
-        .alert(showConnectOwnAIAction ? "Free AI Credits Used Up" : "Podcast Analysis", isPresented: $showAnalysisError) {
+        .alert(showConnectOwnAIAction ? "Free Credits Used" : "Podcast Analysis", isPresented: $showAnalysisError) {
             if showConnectOwnAIAction {
                 Button("Connect My AI") {
                     resumeImportAfterConnection = true
@@ -1032,8 +1032,7 @@ struct PromptEditorView: View {
     }
 
     private var freeCreditsUsedUpExplanation: String {
-        let covered = aiAccount.freeCreditsAllowanceUSD.map { "your first \(AgoraFreeCredits.formatted($0)) of" } ?? "your first"
-        return "The Agora covered \(covered) AI usage, and those free credits are now used up. To keep going, connect your own AI account. It takes about a minute, and this episode will continue once you're connected."
+        "\(AgoraFreeCredits.usedUpMessage) It takes about a minute, and this episode will continue once you're connected."
     }
 
     @MainActor
