@@ -1,4 +1,4 @@
-# App Review Notes - Agora Interactive Podcast 1.0.4 (7)
+# App Review Notes - Agora Interactive Podcast 1.0.5 (8)
 
 Paste the section below into App Store Connect's App Review notes. No demo
 account or review key is needed. Do not put any provider key in App Store
