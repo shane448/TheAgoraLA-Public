@@ -105,9 +105,25 @@ enum AgoraFreeCredits {
         throw ClaimError.unavailable(message)
     }
 
-    /// Whether OpenRouter refused a request because the free-credit key or The Agora's
-    /// balance is spent. A momentary in-flight budget refusal is not treated as spent.
-    static func isSpentResponse(statusCode: Int, data: Data) -> Bool {
+    /// Less than this can't pay for anything. The server uses the same amount.
+    static let spentBelowUSD = 0.01
+
+    /// What is left on a free-credit key, or nil when OpenRouter can't say right now.
+    static func remainingBalance(forKey key: String) async -> Double? {
+        guard let url = URL(string: "https://openrouter.ai/api/v1/key") else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.timeoutInterval = 15
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        let details = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["data"] as? [String: Any]
+        return (details?["limit_remaining"] as? NSNumber)?.doubleValue
+    }
+
+    /// Whether OpenRouter refused a request over credits. That alone doesn't mean they
+    /// are spent: it also refuses a request whose highest possible cost is more than
+    /// what is left. A momentary in-flight budget refusal is not counted.
+    static func isCreditRefusal(statusCode: Int, data: Data) -> Bool {
         let error = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? [String: Any]
         let metadata = error?["metadata"] as? [String: Any]
         switch statusCode {

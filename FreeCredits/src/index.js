@@ -68,7 +68,7 @@ async function claim(request, env, deps) {
   const settings = readSettings(env);
   const installHash = await sha256Hex(`install:${installID}`);
   const existing = await deps.store.findClaim(installHash);
-  if (existing) return reissue(existing, env, deps);
+  if (existing) return reissue(existing, settings, env, deps);
 
   const now = deps.now();
   const dayStart = startOfUTCDay(now);
@@ -125,20 +125,29 @@ async function claim(request, env, deps) {
 }
 
 // A listener who disconnected or lost the saved key gets a replacement key with only
-// the balance their old key had left. The old key is then deleted.
-async function reissue(existing, env, deps) {
+// the balance their old key had left, plus any raise in the allowance since it was
+// issued. Each raise is paid once. The old key is then deleted.
+async function reissue(existing, settings, env, deps) {
   const installHash = existing.install_hash;
   const oldKeyHash = existing.key_hash;
   const old = await getKey(env, deps.fetch, oldKeyHash);
-  const remaining = old && !old.disabled && typeof old.limit_remaining === "number"
-    ? Math.max(0, old.limit_remaining)
-    : 0;
+  const usable = old && !old.disabled && typeof old.limit_remaining === "number";
+  let remaining = usable ? Math.max(0, old.limit_remaining) : 0;
+  let allowance = existing.allowance_usd;
+  const raise = settings.allowance - allowance;
+  if (usable && raise > 0 && existing.reissues < MAXIMUM_REISSUES) {
+    const balance = await programBalance(env, deps.fetch);
+    if (balance === null || balance >= raise) {
+      remaining += raise;
+      allowance = settings.allowance;
+    }
+  }
   if (remaining < MINIMUM_REISSUE_USD) return reply(402, "free_credits_used", MESSAGES.used);
   if (existing.reissues >= MAXIMUM_REISSUES) return reply(402, "free_credits_used", MESSAGES.used);
 
   const limit = Math.floor(remaining * 1_000_000) / 1_000_000;
   const issued = await createKey(env, deps.fetch, limit, installHash);
-  const swapped = await deps.store.replaceKey(installHash, oldKeyHash, issued.hash, deps.now().toISOString());
+  const swapped = await deps.store.replaceKey(installHash, oldKeyHash, issued.hash, deps.now().toISOString(), allowance);
   if (!swapped) {
     await deleteKey(env, deps.fetch, issued.hash);
     return reply(409, "retry", MESSAGES.retry);
@@ -146,7 +155,7 @@ async function reissue(existing, env, deps) {
   await deleteKey(env, deps.fetch, oldKeyHash);
   return json(200, {
     key: issued.key,
-    allowanceUSD: existing.allowance_usd,
+    allowanceUSD: allowance,
     remainingUSD: limit,
   });
 }
@@ -307,11 +316,11 @@ export function d1Store(db) {
       ).bind(claim.installHash, claim.keyHash, claim.allowance, claim.ipHash, claim.deviceVerified, claim.createdAt).run();
       return (result.meta?.changes ?? 0) > 0;
     },
-    async replaceKey(installHash, oldKeyHash, newKeyHash, at) {
+    async replaceKey(installHash, oldKeyHash, newKeyHash, at, allowance) {
       const result = await db.prepare(
-        `UPDATE claims SET key_hash = ?, reissues = reissues + 1, reissued_at = ?
+        `UPDATE claims SET key_hash = ?, reissues = reissues + 1, reissued_at = ?, allowance_usd = ?
          WHERE install_hash = ? AND key_hash = ?`,
-      ).bind(newKeyHash, at, installHash, oldKeyHash).run();
+      ).bind(newKeyHash, at, allowance, installHash, oldKeyHash).run();
       return (result.meta?.changes ?? 0) > 0;
     },
   };

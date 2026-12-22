@@ -11,6 +11,8 @@ enum OpenRouterClientError: LocalizedError {
     case authenticationExpired
     case insufficientCredits
     case freeCreditsUsedUp
+    /// Free credits are left, but not enough for this request.
+    case freeCreditsTooLow
     case service(String)
     case invalidResponse
     case audioUnavailable
@@ -26,6 +28,8 @@ enum OpenRouterClientError: LocalizedError {
             return "Your provider account needs available credits before this request can run."
         case .freeCreditsUsedUp:
             return AgoraFreeCredits.usedUpMessage
+        case .freeCreditsTooLow:
+            return "The free AI credits left can't cover this right now. Try again later, or connect your own AI in AI Setup."
         case .service(let message):
             return message
         case .invalidResponse:
@@ -41,7 +45,8 @@ enum OpenRouterClientError: LocalizedError {
         switch self {
         case .service, .invalidResponse:
             return true
-        case .notConnected, .authenticationExpired, .insufficientCredits, .freeCreditsUsedUp, .audioUnavailable, .audioTooLarge:
+        case .notConnected, .authenticationExpired, .insufficientCredits, .freeCreditsUsedUp, .freeCreditsTooLow,
+             .audioUnavailable, .audioTooLarge:
             return false
         }
     }
@@ -777,8 +782,9 @@ final class OpenRouterClient: @unchecked Sendable {
         purpose: RequestPurpose = .analysis,
         allowsTruncationRetry: Bool = true
     ) async throws -> Data {
+        let model = modelID ?? AIAccountStore.selectedModelID()
         var payload: [String: Any] = [
-            "model": modelID ?? AIAccountStore.selectedModelID(),
+            "model": model,
             "messages": [
                 ["role": "system", "content": system],
                 ["role": "user", "content": user],
@@ -810,7 +816,24 @@ final class OpenRouterClient: @unchecked Sendable {
         case .analysis:
             payload["stream"] = true
             let body = try JSONSerialization.data(withJSONObject: payload)
-            (content, finishReason) = try await streamCompletion(body: body, timeout: timeoutInterval)
+            do {
+                (content, finishReason) = try await streamCompletion(body: body, timeout: timeoutInterval)
+            } catch OpenRouterClientError.freeCreditsTooLow {
+                // Finish the episode with a less costly AI rather than stop short.
+                guard let lighterModel = AIModel.lighter(than: model) else { throw OpenRouterClientError.freeCreditsTooLow }
+                return try await structuredCompletion(
+                    name: name,
+                    system: system,
+                    user: user,
+                    schema: schema,
+                    maxTokens: maxTokens,
+                    reasoningEffort: reasoningEffort,
+                    timeoutInterval: timeoutInterval,
+                    modelID: lighterModel,
+                    purpose: purpose,
+                    allowsTruncationRetry: allowsTruncationRetry
+                )
+            }
         }
 
         if finishReason == "length" {
@@ -1236,7 +1259,8 @@ final class OpenRouterClient: @unchecked Sendable {
                 // The provider failed after generation began. It is not re-sent,
                 // because part of the work may already be billed.
                 let code = accumulator.errorCode ?? 502
-                if AIAccountStore.usesFreeCredits(), AgoraFreeCredits.isSpentResponse(statusCode: code, data: payload) {
+                if AIAccountStore.usesFreeCredits(), AgoraFreeCredits.isCreditRefusal(statusCode: code, data: payload) {
+                    try await Self.throwIfFreeCreditsRemain(key: key, statusCode: code)
                     await Self.announceFreeCreditsUsedUp()
                     throw OpenRouterClientError.freeCreditsUsedUp
                 }
@@ -1268,7 +1292,12 @@ final class OpenRouterClient: @unchecked Sendable {
             return .retry(after: AIRequestRetryPolicy.delay(forAttempt: attempt, retryAfter: retryAfter))
         }
         let usesFreeCredits = AIAccountStore.usesFreeCredits()
-        if usesFreeCredits, AgoraFreeCredits.isSpentResponse(statusCode: statusCode, data: data) {
+        if usesFreeCredits, AgoraFreeCredits.isCreditRefusal(statusCode: statusCode, data: data) {
+            try await Self.throwIfFreeCreditsRemain(key: usedKey, statusCode: statusCode)
+            // The Agora may have raised the allowance since this key was issued.
+            if !hasReissuedKey, case .replaced(let newKey) = await AIAccountStore.reissueFreeCreditsKey(replacing: usedKey) {
+                return .retryWithKey(newKey)
+            }
             await Self.announceFreeCreditsUsedUp()
             throw OpenRouterClientError.freeCreditsUsedUp
         }
@@ -1276,7 +1305,7 @@ final class OpenRouterClient: @unchecked Sendable {
             if canRetry, Self.isMomentaryBudgetLimit(data) {
                 return .retry(after: AIRequestRetryPolicy.delay(forAttempt: attempt + 1, retryAfter: retryAfter))
             }
-            throw OpenRouterClientError.insufficientCredits
+            throw usesFreeCredits ? OpenRouterClientError.freeCreditsTooLow : OpenRouterClientError.insufficientCredits
         }
         if statusCode == 401 {
             if usesFreeCredits, !hasReissuedKey {
@@ -1301,6 +1330,17 @@ final class OpenRouterClient: @unchecked Sendable {
     private static func isMomentaryBudgetLimit(_ data: Data) -> Bool {
         let error = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? [String: Any]
         return ((error?["metadata"] as? [String: Any])?["reason"] as? String) == "in_flight_budget_exhausted"
+    }
+
+    /// OpenRouter sets aside the highest possible cost of a request before running it, so
+    /// a 402 can arrive with most of the credits left. Only the balance itself tells.
+    private static func throwIfFreeCreditsRemain(key: String, statusCode: Int) async throws {
+        // A 403 is sent only once the key's own limit is spent.
+        guard statusCode == 402 else { return }
+        guard let remaining = await AgoraFreeCredits.remainingBalance(forKey: key) else {
+            throw OpenRouterClientError.service("Your free AI credits couldn't be checked. Nothing was lost; try again in a minute.")
+        }
+        if remaining >= AgoraFreeCredits.spentBelowUSD { throw OpenRouterClientError.freeCreditsTooLow }
     }
 
     private static func announceFreeCreditsUsedUp() async {

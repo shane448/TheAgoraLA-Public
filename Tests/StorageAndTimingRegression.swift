@@ -47,6 +47,18 @@ struct EpisodeAnalysisResult {
         precondition(afterBurst.episode.title == "edit 25", "The newest edit was not the one saved.")
         precondition(afterBurst.savedEpisodes.contains { $0.title == "edit 25" }, "The library missed the newest edit.")
 
+        // Deleting the episode in the player moves on to another one, and it stays deleted.
+        let removedID = afterBurst.episode.id
+        afterBurst.deleteSavedEpisode(id: removedID)
+        precondition(afterBurst.episode.id != removedID, "The deleted episode is still in the player.")
+        precondition(afterBurst.savedEpisodes.contains { $0.id == afterBurst.episode.id }, "The player skipped the remaining episodes.")
+        try await afterBurst.saveAnalysis(analysis, expectedAudioURL: afterBurst.episode.audioURL)
+        let afterDelete = EpisodeStore(storageDirectory: directory)
+        await afterDelete.loadLibraryIfNeeded()
+        precondition(!afterDelete.savedEpisodes.contains { $0.id == removedID }, "A deleted episode came back.")
+        for episode in afterDelete.savedEpisodes { afterDelete.deleteSavedEpisode(id: episode.id) }
+        precondition(afterDelete.savedEpisodes.isEmpty && afterDelete.episode.audioURL.isFileURL, "Deleting everything must leave the player empty.")
+
         // One unreadable episode no longer hides the rest, and the original file is kept.
         let intact = try Data(contentsOf: libraryURL)
         var entries = try JSONSerialization.jsonObject(with: intact) as! [Any]

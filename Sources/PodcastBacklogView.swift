@@ -204,6 +204,9 @@ final class PodcastBacklogStore: ObservableObject {
                 if item.errorMessage?.localizedCaseInsensitiveContains("application not found") == true {
                     item.errorMessage = CloudAnalysisError.backgroundServiceUnavailable
                 }
+                // The home screen says when free credits have run out. Saved here, the
+                // message would outlive them being topped up.
+                if item.errorMessage == AgoraFreeCredits.usedUpMessage { item.errorMessage = nil }
                 // Only a previous launch can leave on-device work half done.
                 if item.status.isActive, item.jobID == nil {
                     item.status = .waiting
@@ -466,6 +469,42 @@ final class PodcastBacklogStore: ObservableObject {
             browsedPick: PodcastBrowsedPick(guid: pick.guid, title: pick.title)
         )
         return items.first { $0.identity == identity }
+    }
+
+    /// Queues a saved episode that has no questions. It keeps the episode's ID, so the
+    /// questions land on that same episode, and its saved transcript is used again.
+    func queueQuestions(for episode: Episode) async -> UUID {
+        if let existing = items.first(where: { $0.episodeID == episode.id }) {
+            if !existing.status.isActive { retry(existing.id) }
+            return existing.id
+        }
+        if let transcript = episode.transcript, !transcript.isEmpty {
+            await PodcastTranscriptCheckpoint.save(transcript, for: episode.id)
+        }
+        // Recorded the way setup records a pick, so the same episode is never added twice.
+        let pick = episode.feedURL == nil ? nil : PodcastBrowsedPick(guid: episode.episodeGUID, title: episode.title)
+        let item = PodcastBacklogItem(
+            id: UUID(),
+            episodeID: episode.id,
+            sourceURL: episode.feedURL ?? episode.sourceURL ?? episode.audioURL,
+            browsedPick: pick,
+            title: episode.title,
+            audioURL: episode.audioURL,
+            feedURL: episode.feedURL,
+            episodeGUID: episode.episodeGUID,
+            publisherSummary: nil,
+            transcriptURL: nil,
+            transcriptType: nil,
+            durationSeconds: episode.durationSeconds,
+            artworkURL: episode.artworkURL,
+            jobID: nil,
+            status: .waiting,
+            errorMessage: nil,
+            createdAt: Date()
+        )
+        items.append(item)
+        persist()
+        return item.id
     }
 
     func item(forLink url: URL) -> PodcastBacklogItem? {
@@ -1025,7 +1064,8 @@ struct PodcastBacklogView: View {
                                 },
                                 onRemove: {
                                     Task {
-                                        if item.status == .complete {
+                                        // The episode in the player stays; only its backlog entry goes.
+                                        if item.status == .complete, item.episodeID != episodeStore.episode.id {
                                             await episodeStore.loadLibraryIfNeeded()
                                             episodeStore.deleteSavedEpisode(id: item.episodeID)
                                         }

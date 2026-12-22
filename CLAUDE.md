@@ -40,7 +40,7 @@ not the shared release destination.
 
 New listeners start on free AI credits paid by The Agora: the `FreeCredits/` Cloudflare Worker issues each device one OpenRouter key with a spending cap (`FREE_ALLOWANCE_USD`). When it is spent, the app says the free credits from The Agora are used up and sends the listener to AI Setup to connect their own OpenRouter account. Never add an Agora-owned AI key, including the OpenRouter management key, to the app or repository; it lives only in the Worker's secrets. Provider credentials must remain encrypted and short-lived in cloud jobs, and must never be logged.
 
-AI models are named once, in `AIModel` (`Sources/AIAccountStore.swift`). They use OpenRouter's `~…-latest` names, so listeners get each new version in a family without an app update. Questions use the strongest model by default; scanning and grading use the small one. Don't replace these with fixed version names.
+AI models are named once, in `AIModel` (`Sources/AIAccountStore.swift`). They use OpenRouter's `~…-latest` names, so listeners get each new version in a family without an app update. Questions use the strongest model by default on a listener's own account and the strong one, a step down, on free credits; scanning and grading use the small one. Don't replace these with fixed version names.
 
 ### Easy Mode
 

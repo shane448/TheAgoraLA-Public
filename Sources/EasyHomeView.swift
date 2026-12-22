@@ -64,8 +64,10 @@ struct EasyLibraryCard: View {
     let isPlaying: Bool
     let onAdd: () -> Void
     let onListen: (UUID) -> Void
+    let onDelete: (UUID) -> Void
 
     @ObservedObject private var backlog = PodcastBacklogStore.shared
+    @StateObject private var swipe = EasySwipeState()
     @State private var pendingWork: EasyWork?
     @State private var showsAll = false
     @State private var removal: Removal?
@@ -93,7 +95,9 @@ struct EasyLibraryCard: View {
 
     var body: some View {
         let unfinished = backlog.orderedItems.filter { $0.status != .complete }
-        let episodes = episodeStore.savedEpisodes
+        // An episode still getting its questions is listed once, with its progress.
+        let gettingQuestions = Set(unfinished.map(\.episodeID))
+        let episodes = episodeStore.savedEpisodes.filter { !$0.prompts.isEmpty || !gettingQuestions.contains($0.id) }
         let visible = showsAll ? episodes : Array(episodes.prefix(Self.leadingCount))
 
         VStack(alignment: .leading, spacing: 12) {
@@ -111,18 +115,27 @@ struct EasyLibraryCard: View {
             }
 
             ForEach(unfinished) { item in
-                EasyQueueRow(item: item, artworkURL: item.artworkURL, isQueueRunning: backlog.isSubmitting) {
-                    pendingWork = .prepare(item.id)
-                }
-                .contextMenu {
-                    if !item.status.isActive {
-                        Button("Remove", role: .destructive) { removal = .queued(item) }
+                EasySwipeToDelete(id: item.id, swipe: swipe, isEnabled: !item.status.isActive) {
+                    remove(.queued(item))
+                } content: {
+                    EasyQueueRow(item: item, artworkURL: item.artworkURL, isQueueRunning: backlog.isSubmitting) {
+                        guard !swipe.isSwiping else { return }
+                        pendingWork = .prepare(item.id)
+                    }
+                    .contextMenu {
+                        if !item.status.isActive {
+                            Button("Remove", role: .destructive) { removal = .queued(item) }
+                        }
                     }
                 }
             }
 
             ForEach(visible) { episode in
-                episodeRow(episode)
+                EasySwipeToDelete(id: episode.id, swipe: swipe) {
+                    remove(.episode(episode))
+                } content: {
+                    episodeRow(episode)
+                }
             }
 
             if episodes.count > Self.leadingCount {
@@ -141,7 +154,11 @@ struct EasyLibraryCard: View {
             await backlog.followCloudJobs(episodeStore: episodeStore)
         }
         .easyAIReadiness(for: $pendingWork) { work in
-            if case .prepare(let id) = work { backlog.prepareAgain(id, episodeStore: episodeStore) }
+            switch work {
+            case .prepare(let id): backlog.prepareAgain(id, episodeStore: episodeStore)
+            case .addQuestions(let id): backlog.addQuestions(to: id, episodeStore: episodeStore)
+            case .addPicks: break
+            }
         }
         .confirmationDialog(
             removal.map { "Remove \u{201C}\($0.title)\u{201D}?" } ?? "",
@@ -160,8 +177,10 @@ struct EasyLibraryCard: View {
 
     private func episodeRow(_ episode: Episode) -> some View {
         let isCurrent = episode.id == episodeStore.episode.id
+        let hasQuestions = !episode.prompts.isEmpty
         return Button {
-            onListen(episode.id)
+            guard !swipe.isSwiping else { return }
+            if hasQuestions { onListen(episode.id) } else { pendingWork = .addQuestions(episode.id) }
         } label: {
             AgoraCard(style: .row) {
                 HStack(spacing: 14) {
@@ -178,10 +197,15 @@ struct EasyLibraryCard: View {
                         ))
                         .font(AgoraTheme.footnoteFont)
                         .foregroundStyle(AgoraTheme.inkMuted)
+                        if !hasQuestions {
+                            Text("Tap to add questions")
+                                .font(AgoraTheme.footnoteFont.weight(.semibold))
+                                .foregroundStyle(AgoraTheme.accentText)
+                        }
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 8)
-                    Image(systemName: isCurrent && isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                    Image(systemName: !hasQuestions ? "plus.circle.fill" : isCurrent && isPlaying ? "pause.circle.fill" : "play.circle.fill")
                         .font(.title)
                         .foregroundStyle(AgoraTheme.accentText)
                 }
@@ -189,12 +213,12 @@ struct EasyLibraryCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityHint(isCurrent && isPlaying ? "Pauses this episode" : "Plays this episode")
+        .accessibilityHint(!hasQuestions ? "Writes questions for this episode" : isCurrent && isPlaying ? "Pauses this episode" : "Plays this episode")
         .contextMenu {
-            // The loaded episode can't be deleted from under the player.
-            if !isCurrent {
-                Button("Remove", role: .destructive) { removal = .episode(episode) }
+            if !hasQuestions {
+                Button(isCurrent && isPlaying ? "Pause" : "Play Without Questions") { onListen(episode.id) }
             }
+            Button("Remove", role: .destructive) { removal = .episode(episode) }
         }
     }
 
@@ -202,13 +226,17 @@ struct EasyLibraryCard: View {
         AgoraHaptics.warning()
         switch removal {
         case .episode(let episode):
-            episodeStore.deleteSavedEpisode(id: episode.id)
+            onDelete(episode.id)
             // Its queue entry goes too, so the same episode can be added again later.
             if let item = backlog.items.first(where: { $0.episodeID == episode.id }) {
                 Task { await backlog.remove(item.id) }
             }
         case .queued(let item):
             Task { await backlog.remove(item.id) }
+            // The row stood for a saved episode without questions, so that goes too.
+            if let episode = episodeStore.savedEpisodes.first(where: { $0.id == item.episodeID }), episode.prompts.isEmpty {
+                onDelete(episode.id)
+            }
         }
     }
 }
@@ -243,5 +271,185 @@ struct EasySupportRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens The Agora LA's PayPal page")
         .padding(.horizontal, 16)
+    }
+}
+
+/// Which row is swiped open. Shared by the list, so opening one closes the other.
+@MainActor
+final class EasySwipeState: ObservableObject {
+    @Published var openID: UUID?
+    /// True while a finger is swiping, so lifting it doesn't also tap the row.
+    var isSwiping = false
+}
+
+/// Swiping a row left uncovers a red Delete button. `swipeActions` works only inside a
+/// `List`, and these rows sit on the scrolling home screen.
+struct EasySwipeToDelete<Content: View>: View {
+    let id: UUID
+    @ObservedObject var swipe: EasySwipeState
+    let isEnabled: Bool
+    let onDelete: () -> Void
+    let content: Content
+
+    @State private var drag: CGFloat = 0
+    @State private var isHorizontal: Bool?
+    @ScaledMetric(relativeTo: .footnote) private var buttonWidth: CGFloat = 84
+
+    init(
+        id: UUID,
+        swipe: EasySwipeState,
+        isEnabled: Bool = true,
+        onDelete: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.id = id
+        self.swipe = swipe
+        self.isEnabled = isEnabled
+        self.onDelete = onDelete
+        self.content = content()
+    }
+
+    private var isOpen: Bool { isEnabled && swipe.openID == id }
+    private var openWidth: CGFloat { min(buttonWidth, 130) + 8 }
+
+    private var offset: CGFloat {
+        let resting = isOpen ? -openWidth : 0
+        // Past the button, the row gives only a little.
+        let moved = min(0, resting + drag)
+        return moved < -openWidth ? -openWidth + (moved + openWidth) * 0.25 : moved
+    }
+
+    var body: some View {
+        content
+            .overlay {
+                if isOpen {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { close() }
+                        .accessibilityHidden(true)
+                }
+            }
+            .offset(x: offset)
+            .background(alignment: .trailing) {
+                if offset < -1 { deleteButton }
+            }
+            .modifier(EasySwipeGesture(isEnabled: isEnabled, fallback: dragGesture, onChange: swiped, onEnd: endSwipe))
+            .accessibilityActions {
+                if isEnabled { Button("Delete", action: delete) }
+            }
+    }
+
+    private var deleteButton: some View {
+        Button(role: .destructive, action: delete) {
+            VStack(spacing: 4) {
+                Image(systemName: "trash.fill").font(.title3)
+                Text("Delete").font(AgoraTheme.footnoteFont.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.red))
+        }
+        .buttonStyle(.plain)
+        .frame(width: max(0, -offset - 8))
+        .clipped()
+        .accessibilityHidden(!isOpen)
+    }
+
+    private var dragGesture: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                if isHorizontal == nil {
+                    // Decided once, so scrolling the page never drags a row along.
+                    isHorizontal = abs(value.translation.width) > abs(value.translation.height) * 1.5
+                }
+                if isHorizontal == true { swiped(by: value.translation.width) }
+            }
+            .onEnded { value in
+                if isHorizontal == true {
+                    endSwipe(translation: value.translation.width, predicted: value.predictedEndTranslation.width)
+                }
+                isHorizontal = nil
+            }
+    }
+
+    private func swiped(by translation: CGFloat) {
+        swipe.isSwiping = true
+        drag = translation
+    }
+
+    private func endSwipe(translation: CGFloat, predicted: CGFloat) {
+        let opens = translation < 0 && (offset < -openWidth / 2 || predicted < -openWidth * 1.5)
+        withAnimation(.easeOut(duration: 0.2)) {
+            if opens { swipe.openID = id } else if isOpen { swipe.openID = nil }
+            drag = 0
+        }
+        // The row's own tap is delivered around now; let it pass first.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { swipe.isSwiping = false }
+    }
+
+    private func close() {
+        withAnimation(.easeOut(duration: 0.2)) { swipe.openID = nil }
+    }
+
+    private func delete() {
+        withAnimation(.easeInOut(duration: 0.25)) {
+            swipe.openID = nil
+            onDelete()
+        }
+    }
+}
+
+/// From iOS 18, a SwiftUI drag on a row stops the page from scrolling when the scroll
+/// starts there. A UIKit pan that begins only on sideways movement leaves it alone.
+private struct EasySwipeGesture<Fallback: Gesture>: ViewModifier {
+    let isEnabled: Bool
+    let fallback: Fallback
+    let onChange: (CGFloat) -> Void
+    let onEnd: (_ translation: CGFloat, _ predicted: CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.gesture(EasySidewaysPan(isEnabled: isEnabled, onChange: onChange, onEnd: onEnd))
+        } else {
+            content.simultaneousGesture(fallback, including: isEnabled ? .all : .subviews)
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct EasySidewaysPan: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    let onChange: (CGFloat) -> Void
+    let onEnd: (_ translation: CGFloat, _ predicted: CGFloat) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y) * 1.2
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        pan.maximumNumberOfTouches = 1
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+        pan.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let translation = pan.translation(in: pan.view).x
+        switch pan.state {
+        case .began, .changed: onChange(translation)
+        case .ended: onEnd(translation, translation + pan.velocity(in: pan.view).x * 0.2)
+        case .cancelled, .failed: onEnd(0, 0)
+        default: break
+        }
     }
 }

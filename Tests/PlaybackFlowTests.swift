@@ -504,10 +504,14 @@ final class PlaybackFlowTests: XCTestCase {
 
         UserDefaults.standard.removeObject(forKey: key)
         XCTAssertEqual(AIAccountStore.selectedModelID(), AIModel.strongest)
+        XCTAssertEqual(AIPowerLevel.inUse(saved: nil, onFreeCredits: true), .high, "Free credits use the strong AI")
+        XCTAssertEqual(AIPowerLevel.inUse(saved: "maximum", onFreeCredits: true), .high)
+        XCTAssertEqual(AIPowerLevel.inUse(saved: "maximum", onFreeCredits: false), .maximum)
+        XCTAssertEqual(AIPowerLevel.inUse(saved: "economical", onFreeCredits: true), .economical)
         UserDefaults.standard.set(AIPowerLevel.balanced.rawValue, forKey: key)
         XCTAssertEqual(AIAccountStore.selectedModelID(), AIModel.balanced, "A listener's own choice is kept")
 
-        for model in [AIModel.strongest, AIModel.balanced, AIModel.small] {
+        for model in [AIModel.strongest, AIModel.strong, AIModel.balanced, AIModel.small] {
             XCTAssertTrue(model.hasPrefix("~") && model.hasSuffix("-latest"), "\(model) would stop getting newer versions")
         }
     }
@@ -576,4 +580,187 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertTrue(reopened.selectEpisode(id: MockEpisodeProvider.sampleEpisodeID))
     }
 
+}
+
+/// Answers every web request inside the test, so nothing reaches OpenRouter or The Agora.
+private final class StubWeb: URLProtocol {
+    struct Reply {
+        let status: Int
+        let body: String
+        var type = "application/json"
+    }
+
+    nonisolated(unsafe) static var answer: (URLRequest, [String: Any]) -> Reply = { _, _ in Reply(status: 500, body: "{}") }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        var data = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            var buffer = [UInt8](repeating: 0, count: 65_536)
+            while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 { data.append(contentsOf: buffer[0..<count]) }
+            stream.close()
+        }
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        let reply = Self.answer(request, json)
+        let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": reply.type])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+private extension URLSessionConfiguration {
+    @objc var agoraStubbedProtocolClasses: [AnyClass]? { [StubWeb.self] }
+}
+
+/// The app once declared free credits "used up" with most of them left, because
+/// OpenRouter refuses any request whose highest possible cost is over the balance.
+@MainActor
+final class FreeCreditsTests: XCTestCase {
+    private var models: [String] = []
+    private var keys: [String] = []
+    private var claims = 0
+
+    override class func setUp() {
+        super.setUp()
+        URLProtocol.registerClass(StubWeb.self)
+        // Sessions copy their protocols when created, so every new one gets the stub.
+        let type: AnyClass = object_getClass(URLSessionConfiguration.default)!
+        let original = class_getInstanceMethod(type, #selector(getter: URLSessionConfiguration.protocolClasses))!
+        let stubbed = class_getInstanceMethod(URLSessionConfiguration.self, #selector(getter: URLSessionConfiguration.agoraStubbedProtocolClasses))!
+        method_exchangeImplementations(original, stubbed)
+    }
+
+    private static let tooLarge = #"{"error":{"code":402,"message":"More than your credits","metadata":{"reason":"weight_exceeds_budget","limit_source":"openrouter_credits"}}}"#
+    private static let summary = "data: {\"choices\":[{\"delta\":{\"content\":\"{\\\"summary\\\":\\\"Ready\\\"}\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+
+    /// `remaining` is what the first key has left; `renewed` is the answer to a second claim.
+    private func connect(remaining: Double, accepts: @escaping (_ model: String, _ key: String) -> Bool, renewed: StubWeb.Reply) async throws -> AIAccountStore {
+        models = []; keys = []; claims = 0
+        for name in ["TheAgoraLA.AI.PowerLevel", "TheAgoraLA.FreeCredits.UsedUp.v2"] { UserDefaults.standard.removeObject(forKey: name) }
+        StubWeb.answer = { [unowned self] request, body in
+            let path = request.url?.path ?? ""
+            let key = (request.value(forHTTPHeaderField: "Authorization") ?? "").replacingOccurrences(of: "Bearer ", with: "")
+            if path.hasSuffix("/v1/claim") {
+                self.claims += 1
+                return self.claims == 1 ? .init(status: 201, body: #"{"key":"sk-or-v1-first","allowanceUSD":2,"remainingUSD":2}"#) : renewed
+            }
+            if path.hasSuffix("/api/v1/key") { return .init(status: 200, body: #"{"data":{"limit":2,"limit_remaining":\#(remaining)}}"#) }
+            // The app hosting the tests loads artwork meanwhile; only AI requests count.
+            guard path.hasSuffix("/chat/completions") else { return .init(status: 404, body: "{}") }
+            let model = body["model"] as? String ?? ""
+            self.models.append(model); self.keys.append(key)
+            return accepts(model, key) ? .init(status: 200, body: Self.summary, type: "text/event-stream") : .init(status: 402, body: Self.tooLarge)
+        }
+        let account = AIAccountStore()
+        account.allowsAIProcessing = true
+        if account.isConnected { account.disconnect(); account.allowsAIProcessing = true }
+        try await account.startFreeCredits()
+        XCTAssertTrue(AIAccountStore.usesFreeCredits(), "The test key wasn't saved")
+        return account
+    }
+
+    override func tearDown() async throws { AIAccountStore().disconnect() }
+
+    func testARequestThatIsTooLargeKeepsTheCreditsAndUsesALighterAI() async throws {
+        let account = try await connect(remaining: 1.7, accepts: { model, _ in model == AIModel.balanced }, renewed: .init(status: 500, body: "{}"))
+        let summary = try await OpenRouterClient().summarize(transcript: "words")
+        XCTAssertTrue(summary.contains("Ready"))
+        XCTAssertEqual(models, [AIModel.strong, AIModel.balanced])
+        XCTAssertNotNil(AIAccountStore.apiKey(), "The key must not be thrown away while credits are left")
+        XCTAssertFalse(account.freeCreditsUsedUp)
+        XCTAssertEqual(claims, 1)
+    }
+
+    func testARaisedAllowanceContinuesOnTheNewKey() async throws {
+        _ = try await connect(remaining: 0, accepts: { _, key in key == "sk-or-v1-second" },
+                              renewed: .init(status: 200, body: #"{"key":"sk-or-v1-second","allowanceUSD":5,"remainingUSD":3}"#))
+        _ = try await OpenRouterClient().summarize(transcript: "words")
+        XCTAssertEqual(keys, ["sk-or-v1-first", "sk-or-v1-second"])
+        XCTAssertEqual(models, [AIModel.strong, AIModel.strong])
+        XCTAssertEqual(AIAccountStore.apiKey(), "sk-or-v1-second")
+    }
+
+    func testSpentCreditsStillEnd() async throws {
+        _ = try await connect(remaining: 0, accepts: { _, _ in false }, renewed: .init(status: 402, body: #"{"code":"free_credits_used","message":"Used"}"#))
+        do {
+            _ = try await OpenRouterClient().summarize(transcript: "words")
+            XCTFail("A spent key can't finish")
+        } catch OpenRouterClientError.freeCreditsUsedUp {}
+        XCTAssertEqual(models, [AIModel.strong])
+    }
+
+    /// An episode saved without questions gets them on the same entry, from the
+    /// transcript it already has, so nothing is transcribed or listed twice.
+    func testASavedEpisodeWithoutQuestionsGetsThem() async throws {
+        let topics = ["gravity bends starlight around massive galaxies", "octopus neurons think inside every single arm",
+                      "medieval bakers taxed bread using wooden tallies", "volcanic ash cooled summers across northern Europe",
+                      "Arctic terns migrate farther than other birds", "copper wiring slowly replaced telegraph semaphore towers",
+                      "sourdough cultures inherit microbes from each kitchen", "chess grandmasters remember patterns rather than positions"]
+        let filler = "and the hosts keep talking about their week while the music fades under them for a moment"
+        let segments = (0..<84).map { index -> TimedTranscriptSegment in
+            let text = index % 10 == 5 ? "Our guest explains that \(topics[index / 10 % 8]) according to the study." : "Part \(index) \(filler)."
+            return TimedTranscriptSegment(start: Double(index * 10), end: Double(index * 10 + 9), text: text)
+        }
+        let transcript = TranscriptTiming.annotate(segments)
+        let quotes = topics.map { "Our guest explains that \($0) according to the study" }
+
+        _ = try await connect(remaining: 2, accepts: { _, _ in true }, renewed: .init(status: 500, body: "{}"))
+        let claim = StubWeb.answer
+        var transcriptions = 0
+        StubWeb.answer = { request, body in
+            if request.url?.path.contains("transcriptions") == true { transcriptions += 1; return .init(status: 500, body: "{}") }
+            let schema = (body["response_format"] as? [String: Any])?["json_schema"] as? [String: Any]
+            guard let name = schema?["name"] as? String else { return claim(request, body) }
+            var output: [String: Any]
+            if name.hasPrefix("episode_evidence_section") {
+                let sent = ((body["messages"] as? [[String: Any]])?.last?["content"] as? String) ?? ""
+                output = ["ideas": quotes.enumerated().filter { sent.contains($0.element) }.map { index, quote in
+                    ["id": "i\(index)", "title": topics[index], "claim": quote, "expected_answer": quote, "evidence_quote": quote,
+                     "start_seconds": index * 100 + 50, "end_seconds": index * 100 + 59, "importance_reason": "Central", "importance": 0.9] as [String: Any]
+                }]
+            } else {
+                output = [
+                    "summary": Array(repeating: "The guest explains several surprising discoveries in detail.", count: 14).joined(separator: " "),
+                    "content_depth_score": 0.8, "recommended_prompt_count": 4,
+                    "priorities": quotes.enumerated().map { ["id": "i\($0)", "title": topics[$0], "importance_reason": "Central", "evidence_quote": $1, "start_seconds": $0 * 100 + 50, "end_seconds": $0 * 100 + 59] as [String: Any] },
+                    "prompts": quotes.enumerated().map { index, quote in
+                        ["time": index * 100 + 60, "priority_id": "i\(index)", "question": "What does the guest say happens when \(topics[index])?",
+                         "expected_answer": "The guest explains that \(topics[index]) according to the study.",
+                         "scores": ["overall": 0.9, "importance_to_listener": 0.9, "episode_specificity": 0.9, "answer_alignment": 0.9, "grounding": 0.9],
+                         "evidence": [["quote": quote, "start_seconds": index * 100 + 50, "end_seconds": index * 100 + 59]], "passes_quality_gates": true] as [String: Any]
+                    },
+                ]
+            }
+            let content = String(data: try! JSONSerialization.data(withJSONObject: output), encoding: .utf8)!
+            let event = String(data: try! JSONSerialization.data(withJSONObject: ["choices": [["delta": ["content": content], "finish_reason": "stop"]]]), encoding: .utf8)!
+            return .init(status: 200, body: "data: \(event)\n\ndata: [DONE]\n\n", type: "text/event-stream")
+        }
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("agora-questions-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EpisodeStore(storageDirectory: directory)
+        await store.loadLibraryIfNeeded()
+        let feed = URL(string: "https://example.com/feed.xml")!
+        let bare = Episode(id: UUID(), title: "No questions", audioURL: URL(string: "https://example.com/a.mp3")!, sourceURL: feed,
+                           prompts: [], feedURL: feed, episodeGUID: "guid-1", transcript: transcript, summary: nil, durationSeconds: 840)
+        try await store.saveEpisode(bare, makeActive: true)
+
+        let backlog = PodcastBacklogStore.shared
+        backlog.addQuestions(to: bare.id, episodeStore: store)
+        for _ in 0..<200 where !(backlog.items.first { $0.episodeID == bare.id }.map { [.complete, .failed].contains($0.status) } ?? false) {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let item = try XCTUnwrap(backlog.items.first { $0.episodeID == bare.id })
+        XCTAssertEqual(item.status, .complete, item.errorMessage ?? "")
+        XCTAssertEqual(store.savedEpisodes.filter { $0.title == "No questions" }.count, 1)
+        XCTAssertGreaterThanOrEqual(store.episode.prompts.count, 3, "The questions belong on the episode in the player")
+        XCTAssertEqual(store.episode.id, bare.id)
+        XCTAssertEqual(transcriptions, 0, "The saved transcript must be used")
+        await backlog.remove(item.id)
+    }
 }

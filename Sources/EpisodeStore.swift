@@ -370,9 +370,14 @@ final class EpisodeStore: ObservableObject {
         return true
     }
 
+    /// Deletes an episode with its questions. When it's the one in the player, the next
+    /// saved episode takes its place, or the player is left empty.
     func deleteSavedEpisode(id: UUID) {
-        guard id != episode.id else { return }
         savedEpisodes.removeAll { $0.id == id }
+        deferredLibraryEpisodes.removeAll { $0.id == id }
+        if id == episode.id {
+            episode = savedEpisodes.first ?? MockEpisodeProvider.sample
+        }
         persistLibrary()
     }
 

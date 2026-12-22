@@ -176,7 +176,8 @@ struct ContentView: View {
                 episodeStore: episodeStore,
                 isPlaying: viewModel.isPlaying,
                 onAdd: { showEasySetup = true },
-                onListen: listen
+                onListen: listen,
+                onDelete: delete
             )
         } else {
             EasyStartCard(
@@ -200,6 +201,12 @@ struct ContentView: View {
             viewModel.play()
             episodeChanges += 1
         }
+    }
+
+    private func delete(episodeID: UUID) {
+        episodeStore.deleteSavedEpisode(id: episodeID)
+        viewModel.updateEpisode(episodeStore.episode)
+        viewModel.forgetProgress(for: episodeID)
     }
 
     private var hasConfiguredEpisode: Bool {

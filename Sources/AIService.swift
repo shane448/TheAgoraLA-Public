@@ -299,6 +299,8 @@ final class AIService: AnswerEvaluating, Sendable {
                 return "Your AI account is connected, but the provider reported that it needs credits. This is an offline estimate."
             case .freeCreditsUsedUp:
                 return "You've used the free AI credits provided by The Agora LA, so this is an offline estimate. Connect your own AI in AI Setup for full AI grading."
+            case .freeCreditsTooLow:
+                return "Your free AI credits are nearly gone, so this is an offline estimate. Connect your own AI in AI Setup for full AI grading."
             case .authenticationExpired:
                 return "Your saved AI sign-in has expired. This is an offline estimate until you reconnect."
             case .service, .invalidResponse, .audioUnavailable, .audioTooLarge:
@@ -428,7 +430,7 @@ final class AIService: AnswerEvaluating, Sendable {
             }
             if let providerError = error as? OpenRouterClientError {
                 switch providerError {
-                case .notConnected, .insufficientCredits, .freeCreditsUsedUp, .authenticationExpired:
+                case .notConnected, .insufficientCredits, .freeCreditsUsedUp, .freeCreditsTooLow, .authenticationExpired:
                     throw providerError
                 case .service, .invalidResponse, .audioUnavailable, .audioTooLarge:
                     break
@@ -578,7 +580,7 @@ final class AIService: AnswerEvaluating, Sendable {
         if error is AIAccountError { throw error }
         if let providerError = error as? OpenRouterClientError {
             switch providerError {
-            case .notConnected, .insufficientCredits, .freeCreditsUsedUp, .authenticationExpired:
+            case .notConnected, .insufficientCredits, .freeCreditsUsedUp, .freeCreditsTooLow, .authenticationExpired:
                 throw providerError
             case .service, .invalidResponse, .audioUnavailable, .audioTooLarge:
                 return

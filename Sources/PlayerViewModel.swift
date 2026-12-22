@@ -1384,6 +1384,14 @@ final class PlayerViewModel: NSObject, ObservableObject {
         UserDefaults.standard.set(data, forKey: historyKey(for: episode.id))
     }
 
+    /// Clears the saved answers and position of a deleted episode. Call it once the
+    /// player has moved to another episode, because leaving one saves its position.
+    func forgetProgress(for episodeID: UUID) {
+        guard episode.id != episodeID else { return }
+        UserDefaults.standard.removeObject(forKey: historyKey(for: episodeID))
+        UserDefaults.standard.removeObject(forKey: Self.playbackPositionKey(for: episodeID))
+    }
+
     private func historyKey(for episodeID: UUID) -> String {
         "TheAgoraLA.PromptHistory.\(episodeID.uuidString)"
     }

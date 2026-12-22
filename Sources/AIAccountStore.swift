@@ -8,25 +8,44 @@ import UIKit
 /// listeners get newer AI without an app update. They never move to another family.
 enum AIModel {
     static let strongest = "~openai/gpt-astra-latest"
+    /// One step down, at about a quarter of the cost.
+    static let strong = "~openai/gpt-sol-latest"
     static let balanced = "~openai/gpt-terra-latest"
     /// Quick and inexpensive: scans transcript sections and grades answers.
     static let small = "~openai/gpt-luna-latest"
+
+    /// The next less costly AI, for finishing an episode on the last of the free credits.
+    static func lighter(than model: String) -> String? {
+        let strongestFirst = [strongest, strong, balanced, small]
+        guard let index = strongestFirst.firstIndex(of: model), index + 1 < strongestFirst.count else { return nil }
+        return strongestFirst[index + 1]
+    }
 }
 
 /// The AI that chooses the key ideas and writes the questions.
 enum AIPowerLevel: String, CaseIterable, Identifiable {
     case maximum
+    case high
     case balanced
     case economical
     case free
 
-    /// Used until the listener picks a level in AI Setup.
+    /// Used with the listener's own account until they pick a level in AI Setup.
     static let recommended = AIPowerLevel.maximum
+
+    /// The level a request runs at. The Agora pays for free credits, so those use the
+    /// strong AI instead of the strongest: one long episode on the strongest AI can
+    /// need more than a listener's whole allowance.
+    static func inUse(saved: String?, onFreeCredits: Bool) -> AIPowerLevel {
+        let chosen = AIPowerLevel(rawValue: saved ?? "") ?? recommended
+        return onFreeCredits && chosen == .maximum ? .high : chosen
+    }
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .high: return "High quality"
         case .balanced: return "Balanced"
         case .economical: return "Economical"
         case .maximum: return "Maximum quality"
@@ -36,7 +55,8 @@ enum AIPowerLevel: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .balanced: return "Strong analysis with moderate cost"
+        case .high: return "A strong AI, at about a quarter of the cost of Maximum"
+        case .balanced: return "Good analysis with moderate cost"
         case .economical: return "Fastest and lowest-cost option"
         case .maximum: return "The newest, strongest AI, at a higher cost"
         case .free: return "Open model at no charge. Scanning and grading still cost a few cents, and free capacity is rate limited."
@@ -45,6 +65,7 @@ enum AIPowerLevel: String, CaseIterable, Identifiable {
 
     var modelID: String {
         switch self {
+        case .high: return AIModel.strong
         case .balanced: return AIModel.balanced
         case .economical: return AIModel.small
         case .maximum: return AIModel.strongest
@@ -106,7 +127,9 @@ final class AIAccountStore: NSObject, ObservableObject {
 
     nonisolated private static let powerLevelKey = "TheAgoraLA.AI.PowerLevel"
     nonisolated private static let freeAllowanceKey = "TheAgoraLA.FreeCredits.AllowanceUSD"
-    nonisolated private static let freeUsedUpKey = "TheAgoraLA.FreeCredits.UsedUp"
+    /// Version 2: earlier versions could set this while credits were left, because one
+    /// request was too large. A fresh key lets the server decide again.
+    nonisolated private static let freeUsedUpKey = "TheAgoraLA.FreeCredits.UsedUp.v2"
     nonisolated private static let keychainService = "com.theagora.la.personal-ai"
     nonisolated private static let keychainAccount = "openrouter-oauth-key"
     nonisolated private static let keySourceAccount = "openrouter-key-source"
@@ -265,10 +288,12 @@ final class AIAccountStore: NSObject, ObservableObject {
                 let details = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [String: Any]
                 if let remaining = (details?["limit_remaining"] as? NSNumber)?.doubleValue {
                     freeCreditsRemainingUSD = remaining
-                    if remaining < 0.005 { markFreeCreditsUsedUp() }
+                    let allowance = UserDefaults.standard.double(forKey: Self.freeAllowanceKey)
+                    if allowance > 0 { freeCreditsAllowanceUSD = allowance }
+                    if remaining < AgoraFreeCredits.spentBelowUSD { await renewOrEndFreeCredits(replacing: key) }
                 }
-            } else if isUsingFreeCredits, AgoraFreeCredits.isSpentResponse(statusCode: http.statusCode, data: data) {
-                markFreeCreditsUsedUp()
+            } else if isUsingFreeCredits, AgoraFreeCredits.isCreditRefusal(statusCode: http.statusCode, data: data) {
+                await renewOrEndFreeCredits(replacing: key)
             } else if http.statusCode == 401, isUsingFreeCredits {
                 switch await Self.reissueFreeCreditsKey(replacing: key) {
                 case .replaced: isConnected = true
@@ -280,6 +305,17 @@ final class AIAccountStore: NSObject, ObservableObject {
             }
         } catch {
             // A temporary network failure does not mean the saved account was disconnected.
+        }
+    }
+
+    /// The saved key is spent. The Agora may have raised the allowance since it was
+    /// issued, so its server has the last word.
+    private func renewOrEndFreeCredits(replacing key: String) async {
+        if case .replaced = await Self.reissueFreeCreditsKey(replacing: key) {
+            isConnected = true
+            freeCreditsRemainingUSD = nil
+        } else {
+            markFreeCreditsUsedUp()
         }
     }
 
@@ -325,6 +361,7 @@ final class AIAccountStore: NSObject, ObservableObject {
         do {
             let grant = try await AgoraFreeCredits.claim()
             guard saveAPIKey(grant.key, isFreeCredits: true) else { return .unavailable }
+            if grant.allowanceUSD > 0 { UserDefaults.standard.set(grant.allowanceUSD, forKey: freeAllowanceKey) }
             return .replaced(grant.key)
         } catch let error as AgoraFreeCredits.ClaimError where error.permanentlyEndsFreeCredits {
             return .ended
@@ -369,7 +406,7 @@ final class AIAccountStore: NSObject, ObservableObject {
 
     nonisolated static func selectedModelID() -> String {
         let saved = UserDefaults.standard.string(forKey: powerLevelKey)
-        return (AIPowerLevel(rawValue: saved ?? "") ?? .recommended).modelID
+        return AIPowerLevel.inUse(saved: saved, onFreeCredits: usesFreeCredits()).modelID
     }
 
     private func beginWebAuthentication(at url: URL) async throws -> URL {

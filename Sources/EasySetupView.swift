@@ -251,6 +251,7 @@ struct EasySetupView: View {
             switch work {
             case .addPicks: model.addQuestions(using: backlog, episodeStore: episodeStore)
             case .prepare(let id): backlog.prepareAgain(id, episodeStore: episodeStore)
+            case .addQuestions(let id): backlog.addQuestions(to: id, episodeStore: episodeStore)
             }
         }
         .sheet(item: $changingPick) { pick in
@@ -635,6 +636,8 @@ struct EasySetupView: View {
 enum EasyWork: Equatable {
     case addPicks
     case prepare(UUID)
+    /// Writes questions for a saved episode that has none.
+    case addQuestions(UUID)
 }
 
 extension View {
@@ -714,6 +717,14 @@ extension PodcastBacklogStore {
     func prepareAgain(_ id: UUID, episodeStore: EpisodeStore) {
         retry(id)
         Task { await startAll(episodeStore: episodeStore, retryingFailures: false) }
+    }
+
+    func addQuestions(to episodeID: UUID, episodeStore: EpisodeStore) {
+        guard let episode = episodeStore.savedEpisodes.first(where: { $0.id == episodeID }) else { return }
+        Task {
+            _ = await queueQuestions(for: episode)
+            await startAll(episodeStore: episodeStore, retryingFailures: false)
+        }
     }
 }
 
