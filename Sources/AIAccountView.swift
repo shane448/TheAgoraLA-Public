@@ -54,8 +54,9 @@ struct AIAccountView: View {
                             freeCreditsCard
                         }
                         progressCard
-                        privacyCard
 
+                        // The step's own card comes first, so its button is on screen
+                        // without scrolling past the privacy details.
                         switch stage {
                         case .connect:
                             connectionCard
@@ -65,6 +66,7 @@ struct AIAccountView: View {
                             completionCard
                         }
 
+                        privacyCard
                     }
                     .padding(16)
                     .frame(maxWidth: 720)

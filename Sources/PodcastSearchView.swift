@@ -383,7 +383,7 @@ private struct PodcastEpisodePickerView: View {
     }
 }
 
-private struct PodcastArtwork: View {
+struct PodcastArtwork: View {
     let url: URL?
     let size: CGFloat
 

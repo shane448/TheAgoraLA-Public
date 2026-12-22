@@ -40,6 +40,16 @@ not the shared release destination.
 
 New listeners start on free AI credits paid by The Agora: the `FreeCredits/` Cloudflare Worker issues each device one OpenRouter key with a spending cap (`FREE_ALLOWANCE_USD`). When it is spent, the app says the free credits from The Agora are used up and sends the listener to AI Setup to connect their own OpenRouter account. Never add an Agora-owned AI key, including the OpenRouter management key, to the app or repository; it lives only in the Worker's secrets. Provider credentials must remain encrypted and short-lived in cloud jobs, and must never be logged.
 
+### Easy Mode
+
+Easy Mode (`EasyMode.storageKey`, on by default, switched off in Settings) is the listener's normal path:
+
+- `EasySetupView`: a three-step setup. Pick up to three podcasts (search, Apple's Top Shows, or a pasted link), check the suggested episodes, then wait while questions are added.
+- `EasyHomeView`: the first-launch card and the My Podcasts list.
+- `EasySetupPlanner`: the choices setup makes for the listener, tested by `Scripts/test-easy-setup.sh`.
+
+It uses the same `PodcastBacklogStore` queue and AI pipeline as the backlog, so analysis changes belong there, not in the Easy Mode screens. Keep each setup step to one question and one main button. With Easy Mode off, the full editor and backlog appear unchanged.
+
 ## Verification
 
 Run backend checks:

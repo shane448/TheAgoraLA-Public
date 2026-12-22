@@ -97,6 +97,24 @@ struct AgoraPillButtonStyle: ButtonStyle {
     }
 }
 
+/// The one main action on an Easy Mode screen: full width and hard to miss.
+struct AgoraLargeButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(AgoraTheme.largeButtonFont)
+            .foregroundStyle(AgoraTheme.inkOnAccent)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(Capsule().fill(AgoraTheme.accentGradient))
+            .contentShape(Capsule())
+            .saturation(isEnabled ? 1 : 0)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1.0) : 0.4)
+            .animation(.easeOut(duration: 0.15), value: isEnabled)
+    }
+}
+
 struct AgoraOutlineButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     var role: ButtonRole?

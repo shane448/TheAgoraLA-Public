@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import UIKit
 
-private enum PodcastBacklogStatus: String, Codable {
+enum PodcastBacklogStatus: String, Codable {
     case waiting
     case resolving
     case submitting
@@ -28,7 +28,7 @@ private enum PodcastBacklogStatus: String, Codable {
     }
 }
 
-private struct PodcastBrowsedPick: Codable, Hashable {
+struct PodcastBrowsedPick: Codable, Hashable {
     let guid: String?
     let title: String
 
@@ -38,7 +38,7 @@ private struct PodcastBrowsedPick: Codable, Hashable {
     }
 }
 
-private struct PodcastBacklogItem: Identifiable, Codable {
+struct PodcastBacklogItem: Identifiable, Codable {
     let id: UUID
     let episodeID: UUID
     let sourceURL: URL
@@ -70,7 +70,9 @@ private struct PodcastBacklogItem: Identifiable, Codable {
 
     /// Two episodes of one show share a feed URL, so the picked episode is part
     /// of what makes a backlog entry distinct.
-    var identity: String {
+    var identity: String { Self.identity(sourceURL: sourceURL, browsedPick: browsedPick) }
+
+    static func identity(sourceURL: URL, browsedPick: PodcastBrowsedPick?) -> String {
         let base = PodcastSourceParser.identity(for: sourceURL)
         guard let browsedPick else { return base }
         return "\(base)#\(browsedPick.matchKey)"
@@ -167,7 +169,7 @@ private enum PodcastTranscriptCheckpoint {
 /// shows that same live state instead of re-reading the file and wrongly marking
 /// running items as interrupted.
 @MainActor
-private final class PodcastBacklogStore: ObservableObject {
+final class PodcastBacklogStore: ObservableObject {
     static let shared = PodcastBacklogStore()
 
     @Published private(set) var items: [PodcastBacklogItem]
@@ -456,7 +458,25 @@ private final class PodcastBacklogStore: ObservableObject {
         return true
     }
 
-    func startAll(episodeStore: EpisodeStore) async {
+    /// The queue entry for an episode picked from a show, whether it was just added
+    /// or was already here.
+    func item(for pick: PodcastSearchSelection) -> PodcastBacklogItem? {
+        let identity = PodcastBacklogItem.identity(
+            sourceURL: pick.feedURL,
+            browsedPick: PodcastBrowsedPick(guid: pick.guid, title: pick.title)
+        )
+        return items.first { $0.identity == identity }
+    }
+
+    func item(forLink url: URL) -> PodcastBacklogItem? {
+        let identity = PodcastBacklogItem.identity(sourceURL: url, browsedPick: nil)
+        return items.first { $0.identity == identity }
+    }
+
+    /// Prepares everything waiting. `retryingFailures` also reruns every episode that
+    /// failed earlier; Easy Mode leaves those alone so that adding one podcast never
+    /// spends AI credits on another.
+    func startAll(episodeStore: EpisodeStore, retryingFailures: Bool = true) async {
         if isSubmitting {
             notice = "New podcasts will join as soon as the current submissions finish."
             return
@@ -480,7 +500,7 @@ private final class PodcastBacklogStore: ObservableObject {
         var submittedToCloud = false
         while !Task.isCancelled {
             let ids = items.filter {
-                ($0.status == .waiting || $0.status == .failed) && !attemptedIDs.contains($0.id)
+                ($0.status == .waiting || (retryingFailures && $0.status == .failed)) && !attemptedIDs.contains($0.id)
             }.map(\.id)
             guard !ids.isEmpty else { break }
             attemptedIDs.formUnion(ids)
@@ -631,6 +651,18 @@ private final class PodcastBacklogStore: ObservableObject {
                         ?? "Status will refresh when the cloud is reachable. \(message)"
                 }
             }
+        }
+    }
+
+    /// Keeps cloud jobs up to date while a screen that lists them is open.
+    func followCloudJobs(episodeStore: EpisodeStore) async {
+        guard CloudAnalysisClient.isConfigured else { return }
+        while !Task.isCancelled {
+            await refreshAll(episodeStore: episodeStore)
+            let delay: UInt64 = cloudUnavailable
+                ? 60_000_000_000
+                : (hasActiveJobs ? 8_000_000_000 : 15_000_000_000)
+            try? await Task.sleep(nanoseconds: delay)
         }
     }
 
@@ -873,7 +905,7 @@ private final class PodcastBacklogStore: ObservableObject {
         }
     }
 
-    private func item(with id: UUID) -> PodcastBacklogItem? {
+    func item(with id: UUID) -> PodcastBacklogItem? {
         items.first { $0.id == id }
     }
 
@@ -1020,13 +1052,7 @@ struct PodcastBacklogView: View {
             await episodeStore.loadLibraryIfNeeded()
             backlog.auditCompletedEpisodes(episodeStore: episodeStore)
             await backlog.checkCloudAvailability()
-            while !Task.isCancelled {
-                await backlog.refreshAll(episodeStore: episodeStore)
-                let delay: UInt64 = backlog.cloudUnavailable
-                    ? 60_000_000_000
-                    : (backlog.hasActiveJobs ? 8_000_000_000 : 15_000_000_000)
-                try? await Task.sleep(nanoseconds: delay)
-            }
+            await backlog.followCloudJobs(episodeStore: episodeStore)
         }
         .aiProcessingConsent(isPresented: $showAIProcessingConsent, onAllow: {
             aiAccount.allowsAIProcessing = true

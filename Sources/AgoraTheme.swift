@@ -66,6 +66,7 @@ enum AgoraTheme {
     static let cardValueFont = Font.custom("AvenirNext-DemiBold", size: 22, relativeTo: .title2)
     static let bodyFont = Font.custom("AvenirNext-Regular", size: 16, relativeTo: .body)
     static let buttonFont = Font.custom("AvenirNext-DemiBold", size: 14, relativeTo: .subheadline)
+    static let largeButtonFont = Font.custom("AvenirNext-DemiBold", size: 18, relativeTo: .headline)
     /// Helper text, disclosures and instructions: smaller than body, still comfortable to read.
     static let footnoteFont = Font.custom("AvenirNext-Regular", size: 13, relativeTo: .footnote)
     /// Short uppercase labels and badges only; use footnoteFont for sentences.

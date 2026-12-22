@@ -8,6 +8,11 @@ struct ContentView: View {
     @State private var showEditor = false
     @State private var showAIAccount = false
     @State private var showPlaybackSettings = false
+    @State private var showEasySetup = false
+    /// Counts episode changes made from the list, each of which scrolls back up to the player.
+    @State private var episodeChanges = 0
+    @AppStorage(EasyMode.storageKey) private var easyMode = true
+    @ObservedObject private var backlog = PodcastBacklogStore.shared
     @State private var isOpeningSample = false
     @ScaledMetric(relativeTo: .title3) private var headerButtonSize: CGFloat = 44
 
@@ -20,8 +25,11 @@ struct ContentView: View {
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 18) {
                             header
+                                .id("homeTop")
 
-                            if hasConfiguredEpisode {
+                            if easyMode {
+                                easyHome
+                            } else if hasConfiguredEpisode {
                                 episodeEditorButton
 
                                 if !hasUsableAI {
@@ -34,14 +42,24 @@ struct ContentView: View {
                                 onboardingCard
                             }
 
-                            donationCard
-                            pointsCard
+                            if easyMode {
+                                if hasConfiguredEpisode { pointsCard }
+                                EasySupportRow()
+                            } else {
+                                donationCard
+                                pointsCard
+                            }
                             legalLinks
                         }
                         .padding(.top, 20)
                         .padding(.bottom, 32)
                         .frame(maxWidth: 720)
                         .frame(maxWidth: .infinity)
+                    }
+                    .onValueChange(of: episodeChanges) { _ in
+                        withAnimation(.easeInOut(duration: 0.35)) {
+                            proxy.scrollTo("homeTop", anchor: .top)
+                        }
                     }
                     .onValueChange(of: viewModel.showPrompt) { isShowing in
                         // A check-in pauses the podcast; bring its card on screen
@@ -54,13 +72,13 @@ struct ContentView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .episodeSaveErrorAlert(episodeStore, isSuppressed: showEditor)
+            .episodeSaveErrorAlert(episodeStore, isSuppressed: showEditor || showEasySetup)
             .sheet(isPresented: $showEditor) {
                 // The editor supplies its own title, Done button and dismissal rules
                 // through this NavigationStack's bar, so they stay put while scrolling.
                 NavigationStack {
                     ScrollView {
-                        PromptEditorView(episodeStore: episodeStore) { episodeID in
+                        PromptEditorView(episodeStore: episodeStore, showsImport: !easyMode) { episodeID in
                             guard episodeStore.episode.id == episodeID else { return false }
                             viewModel.updateEpisode(episodeStore.episode)
                             return viewModel.resetPromptProgress(for: episodeID)
@@ -82,6 +100,11 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showPlaybackSettings) {
                 PlaybackSettingsView(viewModel: viewModel)
+                    .environmentObject(aiAccount)
+            }
+            .fullScreenCover(isPresented: $showEasySetup) {
+                EasySetupView(episodeStore: episodeStore, onListen: listen)
+                    .environmentObject(aiAccount)
             }
             .onAppear {
                 viewModel.updateEpisode(episodeStore.episode)
@@ -106,7 +129,7 @@ struct ContentView: View {
             .alert("Free Credits Used", isPresented: Binding(
                 get: {
                     aiAccount.freeCreditsNoticePending && !aiAccount.isConnected
-                        && !showEditor && !showAIAccount && !showPlaybackSettings
+                        && !showEditor && !showAIAccount && !showPlaybackSettings && !showEasySetup
                 },
                 set: { if !$0 { aiAccount.freeCreditsNoticePending = false } }
             )) {
@@ -125,6 +148,58 @@ struct ContentView: View {
             }
         }
         .tint(AgoraTheme.accentText)
+    }
+
+    /// Easy Mode shows one thing to do at a time: start, then listen.
+    @ViewBuilder
+    private var easyHome: some View {
+        if hasConfiguredEpisode {
+            PlayerView(viewModel: viewModel)
+
+            if !viewModel.showPrompt {
+                Button {
+                    showEditor = true
+                } label: {
+                    Label("Edit Questions", systemImage: "pencil")
+                }
+                .font(AgoraTheme.buttonFont)
+                .foregroundStyle(AgoraTheme.accentText)
+                .agoraMinimumTapTarget()
+            }
+        }
+
+        if hasConfiguredEpisode || !backlog.items.isEmpty {
+            // Answers can't be graded without AI, so this one notice stays until it's fixed.
+            if onboardingState == .usedUp { aiSetupCard }
+
+            EasyLibraryCard(
+                episodeStore: episodeStore,
+                isPlaying: viewModel.isPlaying,
+                onAdd: { showEasySetup = true },
+                onListen: listen
+            )
+        } else {
+            EasyStartCard(
+                isOpeningSample: isOpeningSample,
+                onStart: { showEasySetup = true },
+                onTrySample: openSampleEpisode
+            )
+        }
+    }
+
+    /// Plays a saved episode, or pauses it if it's already playing.
+    private func listen(to episodeID: UUID) {
+        if episodeStore.episode.id == episodeID {
+            viewModel.togglePlay()
+            return
+        }
+        Task { @MainActor in
+            await episodeStore.loadLibraryIfNeeded()
+            guard episodeStore.selectEpisode(id: episodeID) else { return }
+            viewModel.updateEpisode(episodeStore.episode)
+            viewModel.play()
+            episodeChanges += 1
+        }
     }
 
     private var hasConfiguredEpisode: Bool {
@@ -296,19 +371,22 @@ struct ContentView: View {
                     .frame(width: headerButtonSize, height: headerButtonSize)
                     .background(Circle().fill(AgoraTheme.cardSurface))
             }
-            .accessibilityLabel("Playback settings")
+            .accessibilityLabel("Settings")
 
-            Button {
-                showAIAccount = true
-            } label: {
-                // "brain.head.profile" (iOS 14+); the filled variant needs iOS 17.
-                Image(systemName: hasUsableAI ? "brain.head.profile" : "person.badge.key.fill")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(AgoraTheme.accentText)
-                    .frame(width: headerButtonSize, height: headerButtonSize)
-                    .background(Circle().fill(AgoraTheme.cardSurface))
+            // Easy Mode keeps AI Setup inside Settings; it opens by itself when needed.
+            if !easyMode {
+                Button {
+                    showAIAccount = true
+                } label: {
+                    // "brain.head.profile" (iOS 14+); the filled variant needs iOS 17.
+                    Image(systemName: hasUsableAI ? "brain.head.profile" : "person.badge.key.fill")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AgoraTheme.accentText)
+                        .frame(width: headerButtonSize, height: headerButtonSize)
+                        .background(Circle().fill(AgoraTheme.cardSurface))
+                }
+                .accessibilityLabel(hasUsableAI ? "AI setup, ready" : "Set up AI")
             }
-            .accessibilityLabel(hasUsableAI ? "AI setup, ready" : "Set up AI")
         }
         .padding(.horizontal, 20)
     }
@@ -379,9 +457,11 @@ struct ContentView: View {
                             .font(AgoraTheme.footnoteFont)
                             .foregroundStyle(AgoraTheme.inkMuted)
 
-                        Text("View your training arc")
-                            .font(AgoraTheme.bodyFont)
-                            .foregroundStyle(AgoraTheme.ink)
+                        if !easyMode {
+                            Text("View your training arc")
+                                .font(AgoraTheme.bodyFont)
+                                .foregroundStyle(AgoraTheme.ink)
+                        }
                     }
 
                     Spacer()

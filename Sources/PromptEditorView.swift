@@ -25,6 +25,9 @@ private enum PromptCountMode: String, CaseIterable, Identifiable {
 
 struct PromptEditorView: View {
     @ObservedObject var episodeStore: EpisodeStore
+    /// Off in Easy Mode, where podcasts are added through setup and this screen is
+    /// only for reviewing one episode's questions.
+    var showsImport = true
     let onResetPromptProgress: (UUID) -> Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -65,26 +68,38 @@ struct PromptEditorView: View {
     /// Prompts shown before "Show more"; the rest stay one tap away in the same list.
     private static let leadingPromptCount = 3
 
+    /// Easy Mode says "question" everywhere; the full editor keeps its own wording.
+    private var promptNoun: String { showsImport ? "Prompt" : "Question" }
+
     var body: some View {
         VStack(spacing: 16) {
-            aiAccessCard
-            importCard
-            backlogCard
+            if showsImport {
+                aiAccessCard
+                importCard
+                backlogCard
+            }
 
             // Details, prompts and manual prompts only mean something once an
             // episode exists, so a first-time listener sees two clear steps.
             if hasEpisode {
-                episodeDetailsCard
+                // Easy Mode opens this screen for the questions, so they come first.
+                if showsImport { episodeDetailsCard }
                 promptsSection
-                AddPromptCard(episodeDuration: promptEditorDurationSeconds) { prompt in
+                AddPromptCard(
+                    noun: promptNoun,
+                    title: showsImport ? "Add a Prompt Manually" : "Add Your Own Question",
+                    detail: showsImport ? "Optional: create your own question and answer." : "Optional",
+                    episodeDuration: promptEditorDurationSeconds
+                ) { prompt in
                     episodeStore.addPrompt(prompt)
                     AgoraHaptics.success()
                 }
+                if !showsImport { episodeDetailsCard }
             }
         }
         .padding(16)
         .animation(.easeInOut(duration: 0.2), value: hasEpisode)
-        .navigationTitle(hasEpisode ? "Edit Episode" : "Import a Podcast")
+        .navigationTitle(!showsImport ? "Edit Questions" : hasEpisode ? "Edit Episode" : "Import a Podcast")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -131,7 +146,7 @@ struct PromptEditorView: View {
                 ? ""
                 : "New link detected. Import will replace the current episode."
         }
-        .alert("Reset Prompt Progress?", isPresented: $showPromptResetConfirmation) {
+        .alert("Reset \(promptNoun) Progress?", isPresented: $showPromptResetConfirmation) {
             Button("Reset & Rewind", role: .destructive) {
                 guard let episodeID = promptResetEpisodeID,
                       episodeStore.episode.id == episodeID else { return }
@@ -143,7 +158,7 @@ struct PromptEditorView: View {
             }
             Button("Cancel", role: .cancel) { promptResetEpisodeID = nil }
         } message: {
-            Text("This clears this episode's saved answers and grades and rewinds it to the beginning. Your prompts, transcript, and earned Agora Points are kept. Repeating an answer won't award the same points again.")
+            Text("This clears this episode's saved answers and grades and rewinds it to the beginning. Your \(promptNoun.lowercased())s, transcript, and earned Agora Points are kept. Repeating an answer won't award the same points again.")
         }
         .alert("Invalid Link", isPresented: $showInvalidURL) {
             Button("OK", role: .cancel) {}
@@ -390,8 +405,8 @@ struct PromptEditorView: View {
                 } label: {
                     HStack(spacing: 12) {
                         EditorStepHeader(
-                            number: 3,
-                            title: "Review Episode Details",
+                            number: showsImport ? 3 : nil,
+                            title: showsImport ? "Review Episode Details" : "Episode Details",
                             detail: episodeDetailsSummary
                         )
                         Spacer()
@@ -484,16 +499,19 @@ struct PromptEditorView: View {
         let hiddenCount = prompts.count - visibleCount
 
         EditorStepHeader(
-            number: 4,
-            title: "Review Prompts",
+            number: showsImport ? 4 : nil,
+            title: showsImport ? "Review Prompts" : "Your Questions",
             detail: prompts.isEmpty
                 ? "Generated questions will appear here."
-                : "\(prompts.count) questions, saved automatically."
+                : showsImport
+                    ? "\(prompts.count) questions, saved automatically."
+                    : "Tap one to change it. Changes save automatically."
         )
         .frame(maxWidth: .infinity, alignment: .leading)
 
         if !prompts.isEmpty {
             PromptTimelineCard(
+                noun: promptNoun,
                 timestamps: prompts.map(\.timestampSeconds),
                 durationSeconds: promptEditorDurationSeconds,
                 statusText: promptResetStatusText,
@@ -505,7 +523,7 @@ struct PromptEditorView: View {
         }
 
         ForEach(Array(prompts.prefix(visibleCount).enumerated()), id: \.element.id) { index, prompt in
-            PromptRow(index: index, prompt: prompt, episodeDuration: promptEditorDurationSeconds) {
+            PromptRow(noun: promptNoun, index: index, prompt: prompt, episodeDuration: promptEditorDurationSeconds) {
                 withAnimation(.easeInOut(duration: 0.25)) {
                     episodeStore.deletePrompt(prompt)
                 }
@@ -524,7 +542,7 @@ struct PromptEditorView: View {
                 withAnimation(.easeInOut(duration: 0.25)) { showAllPrompts.toggle() }
             } label: {
                 Label(
-                    showAllPrompts ? "Show Fewer Prompts" : "Show \(hiddenCount) More Prompt\(hiddenCount == 1 ? "" : "s")",
+                    showAllPrompts ? "Show Fewer \(promptNoun)s" : "Show \(hiddenCount) More \(promptNoun)\(hiddenCount == 1 ? "" : "s")",
                     systemImage: showAllPrompts ? "chevron.up" : "chevron.down"
                 )
                 .frame(maxWidth: .infinity)
@@ -1094,18 +1112,21 @@ struct PromptEditorView: View {
 
 /// "Step N" header used by the editor cards. VoiceOver reads it as one element.
 private struct EditorStepHeader: View {
-    let number: Int
+    /// Nil outside the numbered import steps.
+    let number: Int?
     let title: String
     let detail: String
     @ScaledMetric(relativeTo: .headline) private var badgeSize: CGFloat = 30
 
     var body: some View {
         HStack(alignment: .top, spacing: 11) {
-            Text("\(number)")
-                .font(AgoraTheme.buttonFont)
-                .foregroundStyle(AgoraTheme.inkOnAccent)
-                .frame(width: badgeSize, height: badgeSize)
-                .background(Circle().fill(AgoraTheme.accentText))
+            if let number {
+                Text("\(number)")
+                    .font(AgoraTheme.buttonFont)
+                    .foregroundStyle(AgoraTheme.inkOnAccent)
+                    .frame(width: badgeSize, height: badgeSize)
+                    .background(Circle().fill(AgoraTheme.accentText))
+            }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
@@ -1118,13 +1139,14 @@ private struct EditorStepHeader: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Step \(number): \(title)")
+        .accessibilityLabel(number.map { "Step \($0): \(title)" } ?? title)
         .accessibilityValue(detail)
         .accessibilityAddTraits(.isHeader)
     }
 }
 
 private struct PromptTimelineCard: View {
+    let noun: String
     let timestamps: [Double]
     let durationSeconds: Double
     let statusText: String
@@ -1135,7 +1157,7 @@ private struct PromptTimelineCard: View {
         AgoraCard {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 12) {
-                    Text("Prompt timeline")
+                    Text("\(noun) timeline")
                         .font(AgoraTheme.footnoteFont.weight(.semibold))
                         .foregroundStyle(AgoraTheme.ink)
                     Spacer(minLength: 8)
@@ -1146,7 +1168,7 @@ private struct PromptTimelineCard: View {
                     }
                     .buttonStyle(AgoraOutlineButtonStyle())
                     .disabled(isResetDisabled)
-                    .accessibilityLabel("Reset this episode's prompt progress")
+                    .accessibilityLabel("Reset this episode's \(noun.lowercased()) progress")
                     .accessibilityHint("Clears answers and grades and rewinds this episode, keeping its questions and earned points")
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -1157,7 +1179,7 @@ private struct PromptTimelineCard: View {
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Prompt times")
+                .accessibilityLabel("\(noun) times")
                 .accessibilityValue(timestamps.map { formatEpisodeClock($0) }.joined(separator: ", "))
                 Text("\(timestamps.count) questions across \(formatEpisodeClock(durationSeconds)).")
                     .font(AgoraTheme.footnoteFont)
@@ -1175,6 +1197,9 @@ private struct PromptTimelineCard: View {
 
 /// Owns its own text state so typing a manual prompt only redraws this card.
 private struct AddPromptCard: View {
+    let noun: String
+    let title: String
+    let detail: String
     let episodeDuration: Double
     let onAdd: (Prompt) -> Void
 
@@ -1198,10 +1223,10 @@ private struct AddPromptCard: View {
                             .foregroundStyle(AgoraTheme.accentText)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Add a Prompt Manually")
+                            Text(title)
                                 .font(AgoraTheme.cardTitleFont)
                                 .foregroundStyle(AgoraTheme.ink)
-                            Text("Optional: create your own question and answer.")
+                            Text(detail)
                                 .font(AgoraTheme.footnoteFont)
                                 .foregroundStyle(AgoraTheme.inkMuted)
                         }
@@ -1261,7 +1286,7 @@ private struct AddPromptCard: View {
                         .lineLimit(1...6)
                         .agoraFieldStyle()
 
-                    Button("Add Prompt") {
+                    Button("Add \(noun)") {
                         addPrompt()
                     }
                     .buttonStyle(AgoraPillButtonStyle())
@@ -1315,6 +1340,7 @@ private struct AddPromptCard: View {
 private struct PromptRow: View {
     private enum Field: Hashable { case question, answer }
 
+    let noun: String
     let index: Int
     let prompt: Prompt
     let episodeDuration: Double
@@ -1333,7 +1359,8 @@ private struct PromptRow: View {
     @State private var commitTask: Task<Void, Never>?
     @FocusState private var focusedField: Field?
 
-    init(index: Int, prompt: Prompt, episodeDuration: Double, onDelete: @escaping () -> Void, onUpdate: @escaping (Prompt, Bool) -> Void) {
+    init(noun: String, index: Int, prompt: Prompt, episodeDuration: Double, onDelete: @escaping () -> Void, onUpdate: @escaping (Prompt, Bool) -> Void) {
+        self.noun = noun
         self.index = index
         self.prompt = prompt
         self.episodeDuration = episodeDuration
@@ -1356,7 +1383,7 @@ private struct PromptRow: View {
                     HStack(alignment: .top, spacing: 10) {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 8) {
-                                Text("Prompt \(index + 1)")
+                                Text("\(noun) \(index + 1)")
                                     .font(AgoraTheme.cardTitleFont)
                                     .foregroundStyle(AgoraTheme.ink)
                                 AgoraTag(text: positionLabel)
@@ -1382,13 +1409,13 @@ private struct PromptRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
-                .accessibilityHint("Shows this prompt's timing, question, and answer")
+                .accessibilityHint("Shows this \(noun.lowercased())'s timing, wording, and answer")
 
                 if isExpanded {
                     Divider()
 
                     HStack {
-                        Text("Prompt \(index + 1) settings")
+                        Text("\(noun) \(index + 1) settings")
                             .font(AgoraTheme.footnoteFont.weight(.semibold))
                             .foregroundStyle(AgoraTheme.ink)
                         Spacer()
@@ -1398,13 +1425,13 @@ private struct PromptRow: View {
                             Label("Delete", systemImage: "trash")
                         }
                         .buttonStyle(AgoraOutlineButtonStyle(role: .destructive))
-                        .accessibilityLabel("Delete prompt \(index + 1)")
+                        .accessibilityLabel("Delete \(noun.lowercased()) \(index + 1)")
                         .confirmationDialog(
-                            "Delete Prompt \(index + 1)?",
+                            "Delete \(noun) \(index + 1)?",
                             isPresented: $showDeleteConfirmation,
                             titleVisibility: .visible
                         ) {
-                            Button("Delete Prompt", role: .destructive) {
+                            Button("Delete \(noun)", role: .destructive) {
                                 commitTask?.cancel()
                                 hasPendingEdits = false
                                 AgoraHaptics.warning()

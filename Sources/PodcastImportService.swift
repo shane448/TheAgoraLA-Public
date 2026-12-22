@@ -831,6 +831,12 @@ private struct AppleLookupResponse: Decodable {
     let results: [AppleLookupItem]
 }
 
+private struct AppleChartResponse: Decodable {
+    struct Feed: Decodable { let results: [Entry] }
+    struct Entry: Decodable { let id: String }
+    let feed: Feed
+}
+
 private struct AppleLookupItem: Decodable {
     let trackId: Int64?
     let collectionId: Int64?
@@ -987,20 +993,57 @@ extension PodcastImportService {
     func searchShows(term: String) async throws -> [PodcastCatalogShow] {
         let trimmed = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
-        let results = try await searchAppleCatalog(term: trimmed, entity: "podcast")
-        return results.compactMap { item in
-            guard let id = item.collectionId ?? item.trackId else { return nil }
-            let name = normalizeWhitespace(item.collectionName ?? item.trackName ?? "")
-            guard !name.isEmpty else { return nil }
-            let author = item.artistName.map(normalizeWhitespace).flatMap { $0.isEmpty ? nil : $0 }
-            return PodcastCatalogShow(
-                id: id,
-                title: name,
-                author: author,
-                artworkURL: thumbnailArtwork(item).flatMap { secureURL(from: $0) },
-                feedURL: item.feedUrl.flatMap { secureURL(from: $0) }
-            )
+        return try await searchAppleCatalog(term: trimmed, entity: "podcast").compactMap(catalogShow)
+    }
+
+    /// Apple's public Top Shows chart, in chart order, so setup has something to tap
+    /// before the listener types. Only shows with a feed Agora can import are returned.
+    func popularShows(limit: Int = 12) async throws -> [PodcastCatalogShow] {
+        // A few extra cover chart entries that turn out to have no public feed.
+        guard let chartURL = URL(string: "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/\(limit + 6)/podcasts.json") else {
+            throw PodcastImportError.invalidURL
         }
+        let jsonTypes = ["application/json", "text/json", "text/plain", "text/javascript"]
+        let chartData = try await downloadData(from: chartURL, maximumBytes: 2_000_000, acceptedTypes: jsonTypes).data
+        let ids = try JSONDecoder().decode(AppleChartResponse.self, from: chartData).feed.results
+            .map(\.id)
+            .filter { Int64($0) != nil }
+        guard !ids.isEmpty,
+              let lookupURL = URL(string: "https://itunes.apple.com/lookup?id=\(ids.joined(separator: ","))&entity=podcast") else {
+            return []
+        }
+        let lookupData = try await downloadData(from: lookupURL, maximumBytes: 5_000_000, acceptedTypes: jsonTypes).data
+        let shows = try JSONDecoder().decode(AppleLookupResponse.self, from: lookupData).results
+            .compactMap(catalogShow)
+            .filter { $0.feedURL != nil }
+        let showsByID = Dictionary(shows.map { (String($0.id), $0) }, uniquingKeysWith: { first, _ in first })
+        return Array(ids.compactMap { showsByID[$0] }.prefix(limit))
+    }
+
+    func show(appleID: String) async throws -> PodcastCatalogShow? {
+        guard let url = URL(string: "https://itunes.apple.com/lookup?id=\(appleID)&entity=podcast") else { return nil }
+        let data = try await downloadData(
+            from: url,
+            maximumBytes: 2_000_000,
+            acceptedTypes: ["application/json", "text/json", "text/plain", "text/javascript"]
+        ).data
+        return try JSONDecoder().decode(AppleLookupResponse.self, from: data).results
+            .compactMap(catalogShow)
+            .first { $0.feedURL != nil }
+    }
+
+    private func catalogShow(from item: AppleLookupItem) -> PodcastCatalogShow? {
+        guard let id = item.collectionId ?? item.trackId else { return nil }
+        let name = normalizeWhitespace(item.collectionName ?? item.trackName ?? "")
+        guard !name.isEmpty else { return nil }
+        let author = item.artistName.map(normalizeWhitespace).flatMap { $0.isEmpty ? nil : $0 }
+        return PodcastCatalogShow(
+            id: id,
+            title: name,
+            author: author,
+            artworkURL: thumbnailArtwork(item).flatMap { secureURL(from: $0) },
+            feedURL: item.feedUrl.flatMap { secureURL(from: $0) }
+        )
     }
 
     func episodes(inFeed feedURL: URL) async throws -> [PodcastCatalogEpisode] {
