@@ -118,7 +118,10 @@ final class AudioPlayerManager: ObservableObject {
                     if newPlayer.currentItem?.status != .unknown {
                         self.isBuffering = false
                     }
-                    if self.isPlaying {
+                    // A new player's first "paused" report arrives after this turn of the
+                    // main thread. If playback started meanwhile, that report is stale, and
+                    // believing it would stop check-ins from being asked.
+                    if self.isPlaying, newPlayer.timeControlStatus == .paused {
                         self.systemPausedAt = Date()
                         self.isPlaying = false
                     }

@@ -495,6 +495,30 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertEqual(h.vm.queuedPrompts.map(\.id), [h.prompt.id])
     }
 
+    /// Start Listening loads an episode and plays it in the same step. The new player's
+    /// late "paused" report must not mark it as stopped, or check-ins are never asked.
+    func testPlayingRightAfterLoadingStaysMarkedAsPlaying() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("agora-load-\(UUID()).wav")
+        temporaryFiles.append(url)
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 8_000, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 80_000))
+        buffer.frameLength = 80_000
+        do {
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            try file.write(from: buffer)
+        }
+
+        let audio = AudioPlayerManager()
+        audio.load(url: url)
+        audio.play()
+        await eventually { audio.currentTime > 0.2 }
+        XCTAssertTrue(audio.isPlaying)
+
+        audio.pause()
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertFalse(audio.isPlaying)
+    }
+
     func testBundledSampleEpisodeIsReadyWithoutAnAIAccount() throws {
         let sample = MockEpisodeProvider.sampleEpisode
         XCTAssertFalse(sample.audioURL.isFileURL)
