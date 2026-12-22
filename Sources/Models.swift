@@ -70,11 +70,12 @@ enum AnswerAnalysisDepth: Int, CaseIterable {
     case thorough = 1
     case deepest = 2
 
+    // Kept light, because the podcast waits on this answer.
     var reasoningEffort: String {
         switch self {
-        case .quick: return "low"
-        case .thorough: return "medium"
-        case .deepest: return "high"
+        case .quick: return "none"
+        case .thorough: return "low"
+        case .deepest: return "medium"
         }
     }
 

@@ -497,6 +497,21 @@ final class PlaybackFlowTests: XCTestCase {
 
     /// Start Listening loads an episode and plays it in the same step. The new player's
     /// late "paused" report must not mark it as stopped, or check-ins are never asked.
+    func testNewListenersGetTheNewestStrongestAIUntilTheyChoose() {
+        let key = "TheAgoraLA.AI.PowerLevel"
+        let saved = UserDefaults.standard.string(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+
+        UserDefaults.standard.removeObject(forKey: key)
+        XCTAssertEqual(AIAccountStore.selectedModelID(), AIModel.strongest)
+        UserDefaults.standard.set(AIPowerLevel.balanced.rawValue, forKey: key)
+        XCTAssertEqual(AIAccountStore.selectedModelID(), AIModel.balanced, "A listener's own choice is kept")
+
+        for model in [AIModel.strongest, AIModel.balanced, AIModel.small] {
+            XCTAssertTrue(model.hasPrefix("~") && model.hasSuffix("-latest"), "\(model) would stop getting newer versions")
+        }
+    }
+
     func testPlayingRightAfterLoadingStaysMarkedAsPlaying() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("agora-load-\(UUID()).wav")
         temporaryFiles.append(url)

@@ -29,7 +29,7 @@ install returns a replacement key that has only the old key's remaining balance.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `FREE_ALLOWANCE_USD` | `2.00` | Dollars of AI usage per new listener (about five lessons; $60 covers about 30 listeners) |
+| `FREE_ALLOWANCE_USD` | `2.00` | Dollars of AI usage per new listener (an estimated two or three hour-long lessons with the strongest AI; $60 covers about 30 listeners) |
 | `MAX_NEW_LISTENERS_PER_DAY` | `50` | New listeners accepted per UTC day |
 | `MAX_NEW_LISTENERS_PER_NETWORK_PER_DAY` | `25` | New listeners per network per day (events share Wi-Fi) |
 | `REQUIRE_DEVICE_CHECK` | `true` | Refuse claims until DeviceCheck is configured |

@@ -4,8 +4,8 @@ compatibility_date = "2025-12-01"
 workers_dev = true
 
 [vars]
-# Dollars of AI usage The Agora covers for each new listener: about five
-# lessons (imported, analyzed and played episodes). $60 covers about 30 listeners.
+# Dollars of AI usage The Agora covers for each new listener: an estimated
+# two or three hour-long lessons with the strongest AI. $60 covers about 30 listeners.
 FREE_ALLOWANCE_USD = "2.00"
 # New listeners accepted per UTC day, overall and from one network.
 MAX_NEW_LISTENERS_PER_DAY = "50"

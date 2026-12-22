@@ -18,6 +18,9 @@ struct EasySetupRegression {
             EasySetupPlanner.suggestedEpisode(in: episodes)?.title
         }
 
+        precondition(EasySetupPlanner.maximumPodcasts(onFreeCredits: true) < EasySetupPlanner.maximumPodcasts(onFreeCredits: false),
+                     "Free credits run out sooner, so setup starts smaller")
+
         func showID(_ link: String) -> String? { EasySetupPlanner.appleShowID(in: URL(string: link)!) }
         precondition(showID("https://podcasts.apple.com/us/podcast/planet-money/id290783428") == "290783428")
         precondition(showID("https://podcasts.apple.com/podcast/id290783428?uo=4") == "290783428")

@@ -253,7 +253,7 @@ final class OpenRouterClient: @unchecked Sendable {
             maxTokens: 3_500,
             reasoningEffort: "low",
             timeoutInterval: 120,
-            modelID: "openai/gpt-4.1-mini"
+            modelID: AIModel.small
         )
         guard let envelope = try? JSONDecoder().decode(ExtractedIdeaEnvelope.self, from: data) else {
             throw OpenRouterClientError.invalidResponse
@@ -573,7 +573,7 @@ final class OpenRouterClient: @unchecked Sendable {
                 maxTokens: analysisDepth.maxTokens,
                 reasoningEffort: analysisDepth.reasoningEffort,
                 timeoutInterval: analysisDepth.timeoutInterval,
-                modelID: "openai/gpt-4.1-mini",
+                modelID: AIModel.small,
                 purpose: .grading
             )
         } catch let error as OpenRouterClientError where error.canRetryGrading {
@@ -583,9 +583,10 @@ final class OpenRouterClient: @unchecked Sendable {
                 user: user,
                 schema: schema,
                 maxTokens: 700,
-                reasoningEffort: nil,
+                // Left unset, the model would think anyway and use up this small budget.
+                reasoningEffort: "none",
                 timeoutInterval: 25,
-                modelID: "openai/gpt-4.1-nano",
+                modelID: AIModel.small,
                 purpose: .grading
             )
         }

@@ -8,8 +8,11 @@ enum EasyMode {
 
 /// The decisions setup makes on the listener's behalf.
 enum EasySetupPlanner {
-    /// Free credits cover about five episodes, so one round of setup never spends them all.
-    static let maximumPodcasts = 3
+    /// Free credits cover an estimated two or three hour-long episodes with the strongest
+    /// AI, so a listener using them starts with fewer.
+    static func maximumPodcasts(onFreeCredits: Bool) -> Int {
+        onFreeCredits ? 2 : 3
+    }
 
     private static let recentEpisodeCount = 10
     /// Shorter items are usually trailers, clips or announcements.

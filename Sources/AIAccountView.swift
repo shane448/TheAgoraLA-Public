@@ -429,7 +429,7 @@ struct AIAccountView: View {
                     .font(AgoraTheme.cardValueFont)
                     .foregroundStyle(AgoraTheme.ink)
 
-                Text("Balanced is recommended for most listeners. You can change this later from AI Setup.")
+                Text("\(AIPowerLevel.recommended.title) is recommended. You can change this later from AI Setup.")
                     .font(AgoraTheme.bodyFont)
                     .foregroundStyle(AgoraTheme.inkMuted)
 
@@ -587,7 +587,7 @@ struct AIAccountView: View {
                         Text(level.title)
                             .font(AgoraTheme.bodyFont.weight(.semibold))
                             .foregroundStyle(AgoraTheme.ink)
-                        if level == .balanced {
+                        if level == .recommended {
                             Text("RECOMMENDED")
                                 .font(AgoraTheme.tagFont.weight(.bold))
                                 .foregroundStyle(AgoraTheme.accentText)
@@ -611,7 +611,7 @@ struct AIAccountView: View {
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(level.title), \(level.detail)\(level == .balanced ? ", recommended" : "")")
+        .accessibilityLabel("\(level.title), \(level.detail)\(level == .recommended ? ", recommended" : "")")
         .accessibilityAddTraits(providerAccount.powerLevel == level ? .isSelected : [])
     }
 

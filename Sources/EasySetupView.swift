@@ -74,11 +74,12 @@ final class EasySetupModel: ObservableObject {
     @Published private(set) var isLoadingPopular = false
     @Published private(set) var searchMessage = ""
     @Published private(set) var picks: [Pick] = []
+    @Published var maximumPodcasts = EasySetupPlanner.maximumPodcasts(onFreeCredits: true)
     @Published private(set) var queued: [QueuedEpisode] = []
 
     private let service = PodcastImportService()
 
-    var isFull: Bool { picks.count >= EasySetupPlanner.maximumPodcasts }
+    var isFull: Bool { picks.count >= maximumPodcasts }
     var isLoadingEpisodes: Bool { picks.contains { $0.loading == .loading } }
     var usablePicks: [Pick] { picks.filter(\.isUsable) }
 
@@ -242,6 +243,8 @@ struct EasySetupView: View {
         .background(AgoraBackgroundView())
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.step)
         .tint(AgoraTheme.accentText)
+        .onAppear { updatePickLimit() }
+        .onValueChange(of: aiAccount.isConnected) { _ in updatePickLimit() }
         .task { await model.loadPopularShows() }
         .task(id: model.searchText) { await model.search() }
         .easyAIReadiness(for: $pendingWork) { work in
@@ -335,11 +338,17 @@ struct EasySetupView: View {
         }
     }
 
+    private func updatePickLimit() {
+        model.maximumPodcasts = EasySetupPlanner.maximumPodcasts(
+            onFreeCredits: aiAccount.isUsingFreeCredits || aiAccount.canStartFreeCredits
+        )
+    }
+
     // MARK: - Step 1: podcasts
 
     private var podcastsStep: some View {
         stepLayout {
-            heading("Pick your podcasts", "Choose up to \(EasySetupPlanner.maximumPodcasts). You can add more later.")
+            heading("Pick your podcasts", "Choose up to \(model.maximumPodcasts). You can add more later.")
             searchField
 
             if let link = model.pastedLink, model.results.isEmpty, !model.isSearching {
@@ -468,10 +477,10 @@ struct EasySetupView: View {
                 .accessibilityLabel("Remove \(pick.title)")
             }
             Spacer()
-            Text("\(model.picks.count) of \(EasySetupPlanner.maximumPodcasts)")
+            Text("\(model.picks.count) of \(model.maximumPodcasts)")
                 .font(AgoraTheme.footnoteFont.weight(.semibold))
                 .foregroundStyle(AgoraTheme.inkMuted)
-                .accessibilityLabel("\(model.picks.count) of \(EasySetupPlanner.maximumPodcasts) chosen")
+                .accessibilityLabel("\(model.picks.count) of \(model.maximumPodcasts) chosen")
         }
     }
 

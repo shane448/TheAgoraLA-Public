@@ -4,11 +4,24 @@ import Foundation
 import Security
 import UIKit
 
+/// OpenRouter's "latest" names always point at the newest version in a model family, so
+/// listeners get newer AI without an app update. They never move to another family.
+enum AIModel {
+    static let strongest = "~openai/gpt-astra-latest"
+    static let balanced = "~openai/gpt-terra-latest"
+    /// Quick and inexpensive: scans transcript sections and grades answers.
+    static let small = "~openai/gpt-luna-latest"
+}
+
+/// The AI that chooses the key ideas and writes the questions.
 enum AIPowerLevel: String, CaseIterable, Identifiable {
+    case maximum
     case balanced
     case economical
-    case maximum
     case free
+
+    /// Used until the listener picks a level in AI Setup.
+    static let recommended = AIPowerLevel.maximum
 
     var id: String { rawValue }
 
@@ -25,16 +38,16 @@ enum AIPowerLevel: String, CaseIterable, Identifiable {
         switch self {
         case .balanced: return "Strong analysis with moderate cost"
         case .economical: return "Fastest and lowest-cost option"
-        case .maximum: return "Deepest analysis at a higher cost"
+        case .maximum: return "The newest, strongest AI, at a higher cost"
         case .free: return "Open model at no charge. Scanning and grading still cost a few cents, and free capacity is rate limited."
         }
     }
 
     var modelID: String {
         switch self {
-        case .balanced: return "openai/gpt-5.6-terra"
-        case .economical: return "openai/gpt-5.6-luna"
-        case .maximum: return "openai/gpt-6-astra"
+        case .balanced: return AIModel.balanced
+        case .economical: return AIModel.small
+        case .maximum: return AIModel.strongest
         case .free: return "nvidia/nemotron-3-super-120b-a12b:free"
         }
     }
@@ -102,7 +115,7 @@ final class AIAccountStore: NSObject, ObservableObject {
 
     override init() {
         let saved = UserDefaults.standard.string(forKey: Self.powerLevelKey)
-        powerLevel = AIPowerLevel(rawValue: saved ?? "") ?? .balanced
+        powerLevel = AIPowerLevel(rawValue: saved ?? "") ?? .recommended
         allowsAIProcessing = Self.hasDataSharingConsent
         let hasKey = Self.readAPIKey() != nil
         isConnected = hasKey
@@ -356,7 +369,7 @@ final class AIAccountStore: NSObject, ObservableObject {
 
     nonisolated static func selectedModelID() -> String {
         let saved = UserDefaults.standard.string(forKey: powerLevelKey)
-        return (AIPowerLevel(rawValue: saved ?? "") ?? .balanced).modelID
+        return (AIPowerLevel(rawValue: saved ?? "") ?? .recommended).modelID
     }
 
     private func beginWebAuthentication(at url: URL) async throws -> URL {
