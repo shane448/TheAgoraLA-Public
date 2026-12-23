@@ -63,7 +63,8 @@ enum AgoraTheme {
 
     // Each font scales with Dynamic Type along the curve of the matching system style,
     // so large titles grow gently and small print stays readable.
-    static let titleFont = Font.custom("IowanOldStyle-Bold", size: 30, relativeTo: .largeTitle)
+    static let titleFont = headerTitleFont(size: 30)
+    static func headerTitleFont(size: CGFloat) -> Font { .custom("IowanOldStyle-Bold", size: size, relativeTo: .largeTitle) }
     static let subtitleFont = Font.custom("IowanOldStyle-Italic", size: 16, relativeTo: .subheadline)
     static let cardTitleFont = Font.custom("AvenirNext-DemiBold", size: 16, relativeTo: .headline)
     static let cardValueFont = Font.custom("AvenirNext-DemiBold", size: 22, relativeTo: .title2)

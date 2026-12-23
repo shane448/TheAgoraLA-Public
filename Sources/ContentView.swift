@@ -217,15 +217,20 @@ struct ContentView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
-            Text("AGORA\nINTERACTIVE PODCAST")
-                .font(AgoraTheme.titleFont)
-                .foregroundStyle(AgoraTheme.ink)
-                .lineLimit(2)
-                .minimumScaleFactor(0.58)
-                .lineSpacing(-4)
-                .layoutPriority(1)
+            // `minimumScaleFactor` cuts a two-line title off instead of shrinking it, so the
+            // largest size that fits beside the buttons is chosen here.
+            ViewThatFits(in: .horizontal) {
+                ForEach([30, 27, 24, 22, 20, 18, 16, 14, 12] as [CGFloat], id: \.self) { size in
+                    Text("AGORA\nINTERACTIVE PODCAST")
+                        .font(AgoraTheme.headerTitleFont(size: size))
+                        .lineSpacing(-4)
+                        .fixedSize()
+                }
+            }
+            .foregroundStyle(AgoraTheme.ink)
+            .layoutPriority(1)
 
-            Spacer()
+            Spacer(minLength: 0)
             headerButton("Backlog", symbol: "archivebox.fill", symbolColor: AgoraTheme.ink, fill: AgoraTheme.archive) {
                 showBacklog = true
             }
@@ -235,6 +240,9 @@ struct ContentView: View {
                 showPlaybackSettings = true
             }
         }
+        // Like a system title bar: past this size the title and labels would be cut off.
+        // Holding a button shows it enlarged instead.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, 20)
     }
 
@@ -265,6 +273,7 @@ struct ContentView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
     }
 
     private var freeCreditsUsedCard: some View {
