@@ -23,13 +23,18 @@ The Agora can never be charged more than its OpenRouter balance. Keep
 auto top-up **off** in OpenRouter so the balance is the hard ceiling.
 
 If a listener disconnects or loses the saved key, claiming again from the same
-install returns a replacement key that has only the old key's remaining balance.
+install returns a replacement key that has only the old key's remaining balance,
+plus any raise in `FREE_ALLOWANCE_USD` since that key was issued.
+
+OpenRouter refuses a request whose highest possible cost is more than what is
+left, even when the real cost would fit. The app then checks the actual balance and
+continues with a less costly model instead of treating the credits as used up.
 
 ## Settings (`wrangler.toml` `[vars]`)
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `FREE_ALLOWANCE_USD` | `2.00` | Dollars of AI usage per new listener (about five lessons; $60 covers about 30 listeners) |
+| `FREE_ALLOWANCE_USD` | `5.00` | Dollars of AI usage per listener (an estimated 8 to 25 hour-long lessons with the strong AI; $60 covers 12 listeners). Raising it also tops up existing listeners by the difference, once each |
 | `MAX_NEW_LISTENERS_PER_DAY` | `50` | New listeners accepted per UTC day |
 | `MAX_NEW_LISTENERS_PER_NETWORK_PER_DAY` | `25` | New listeners per network per day (events share Wi-Fi) |
 | `REQUIRE_DEVICE_CHECK` | `true` | Refuse claims until DeviceCheck is configured |

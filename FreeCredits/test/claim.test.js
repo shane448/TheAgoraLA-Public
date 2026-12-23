@@ -25,10 +25,11 @@ function memoryStore() {
       });
       return true;
     },
-    async replaceKey(installHash, oldHash, newHash) {
+    async replaceKey(installHash, oldHash, newHash, at, allowance) {
       const row = rows.get(installHash);
       if (!row || row.key_hash !== oldHash) return false;
       row.key_hash = newHash;
+      row.allowance_usd = allowance;
       row.reissues += 1;
       return true;
     },
@@ -133,6 +134,42 @@ test("a spent allowance is not refilled", async () => {
   assert.equal(response.status, 402);
   assert.equal((await response.json()).code, "free_credits_used");
   assert.equal(openRouter.keys.size, 1, "no new key is created");
+});
+
+test("raising the allowance tops up an existing listener once", async () => {
+  const store = memoryStore();
+  const openRouter = fakeOpenRouter();
+  const deps = { store, fetch: openRouter.fetchImpl };
+  await route(claimRequest({ installID: INSTALL }), baseEnv, deps);
+  openRouter.keys.get("hash-1").limit_remaining = 0;
+
+  const raised = { ...baseEnv, FREE_ALLOWANCE_USD: "5.00" };
+  const first = await route(claimRequest({ installID: INSTALL }), raised, deps);
+  assert.equal(first.status, 200);
+  const body = await first.json();
+  assert.equal(body.remainingUSD, 4, "only the raise is added");
+  assert.equal(body.allowanceUSD, 5);
+  assert.equal(openRouter.keys.get("hash-2").limit, 4);
+
+  openRouter.keys.get("hash-2").limit_remaining = 0;
+  const second = await route(claimRequest({ installID: INSTALL }), raised, deps);
+  assert.equal(second.status, 402, "the same raise is never paid twice");
+});
+
+test("a disabled key or a low Agora balance gets no raise", async () => {
+  const raised = { ...baseEnv, FREE_ALLOWANCE_USD: "5.00" };
+  const disabled = fakeOpenRouter();
+  const disabledDeps = { store: memoryStore(), fetch: disabled.fetchImpl };
+  await route(claimRequest({ installID: INSTALL }), baseEnv, disabledDeps);
+  disabled.keys.get("hash-1").disabled = true;
+  assert.equal((await route(claimRequest({ installID: INSTALL }), raised, disabledDeps)).status, 402);
+
+  const low = fakeOpenRouter({ balance: 3 });
+  const lowDeps = { store: memoryStore(), fetch: low.fetchImpl };
+  await route(claimRequest({ installID: INSTALL }), baseEnv, lowDeps);
+  low.keys.get("hash-1").limit_remaining = 0.5;
+  const kept = await route(claimRequest({ installID: INSTALL }), raised, lowDeps);
+  assert.equal((await kept.json()).remainingUSD, 0.5, "what they had left is still theirs");
 });
 
 test("new listeners stop when the Agora balance cannot cover another allowance", async () => {
