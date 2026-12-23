@@ -278,6 +278,7 @@ private struct PlaybackProgressSection: View {
     let tint: Color
     @State private var scrubPosition = 0.0
     @State private var isScrubbing = false
+    @State private var isLoadingSlowly = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -306,14 +307,32 @@ private struct PlaybackProgressSection: View {
 
             HStack {
                 Text(PlaybackTimeFormat.clock(displayedTime))
-                Spacer()
+                    .layoutPriority(1)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 8)
+                // Every start buffers for a moment. A line of its own would push the
+                // controls down and back up, so a longer wait is noted in this row instead.
+                if isLoadingSlowly, audio.playbackError == nil {
+                    Text("Loading audio\u{2026}")
+                        .minimumScaleFactor(0.5)
+                    Spacer(minLength: 8)
+                }
                 Text("-" + PlaybackTimeFormat.clock(max(audio.duration - displayedTime, 0)))
+                    .layoutPriority(1)
+                    .accessibilityHidden(true)
             }
+            .lineLimit(1)
             .font(AgoraTheme.tagFont)
             .monospacedDigit()
             .foregroundStyle(AgoraTheme.inkMuted)
             .padding(.top, -6)
-            .accessibilityHidden(true)
+            .task(id: audio.isBuffering) {
+                if audio.isBuffering {
+                    try? await Task.sleep(nanoseconds: 700_000_000)
+                    guard !Task.isCancelled else { return }
+                }
+                isLoadingSlowly = audio.isBuffering
+            }
 
             if let playbackError = audio.playbackError {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -329,11 +348,6 @@ private struct PlaybackProgressSection: View {
                     .agoraMinimumTapTarget()
                     .accessibilityHint("Reconnects to the episode audio at your place")
                 }
-            } else if audio.isBuffering {
-                ProgressView("Buffering audio...")
-                    .font(AgoraTheme.footnoteFont)
-                    .foregroundStyle(AgoraTheme.inkMuted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             if !scheduledCheckIns.isEmpty {

@@ -1,5 +1,6 @@
 import AVFoundation
 import Combine
+import SwiftUI
 import XCTest
 @testable import TheAgoraLA
 
@@ -538,6 +539,41 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertFalse(audio.isPlaying)
     }
 
+    /// Every tap on Play buffers for a moment, so showing it must not push the controls around.
+    func testWaitingForAudioNeverMovesTheControls() async throws {
+        let h = try await makeHarness(handsFree: false, reachFirstPrompt: false)
+        let host = UIHostingController(rootView: PlayerView(viewModel: h.vm).environmentObject(h.points))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func height() -> CGFloat { host.sizeThatFits(in: CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude)).height }
+        await eventually { !h.vm.audioManager.isBuffering }
+        let ready = height()
+
+        // A server that accepts the connection and never answers keeps the player waiting.
+        let server = socket(AF_INET, SOCK_STREAM, 0)
+        defer { close(server) }
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        withUnsafeMutablePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                XCTAssertEqual(bind(server, $0, length), 0)
+                XCTAssertEqual(listen(server, 5), 0)
+                XCTAssertEqual(getsockname(server, $0, &length), 0)
+            }
+        }
+        h.vm.audioManager.load(url: URL(string: "http://localhost:\(UInt16(bigEndian: address.sin_port))/never.mp3")!)
+        for wait in [50_000_000, 1_200_000_000] as [UInt64] {
+            try await Task.sleep(nanoseconds: wait)
+            XCTAssertTrue(h.vm.audioManager.isBuffering)
+            XCTAssertNil(h.vm.audioManager.playbackError)
+            XCTAssertEqual(height(), ready, accuracy: 0.5, "Waiting for audio moved the player's controls")
+        }
+    }
+
     func testBundledSampleEpisodeIsReadyWithoutAnAIAccount() throws {
         let sample = MockEpisodeProvider.sampleEpisode
         XCTAssertFalse(sample.audioURL.isFileURL)
@@ -596,6 +632,8 @@ private final class StubWeb: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
+        // A session made while the stub was on keeps it, so it plays the silent server too.
+        if request.url?.lastPathComponent == "never.mp3" { return }
         var data = request.httpBody ?? Data()
         if let stream = request.httpBodyStream {
             stream.open()
@@ -627,7 +665,19 @@ final class FreeCreditsTests: XCTestCase {
     override class func setUp() {
         super.setUp()
         URLProtocol.registerClass(StubWeb.self)
-        // Sessions copy their protocols when created, so every new one gets the stub.
+        swapSessionProtocols()
+    }
+
+    /// Without this, the stub would keep answering the web requests of later tests.
+    override class func tearDown() {
+        swapSessionProtocols()
+        URLProtocol.unregisterClass(StubWeb.self)
+        super.tearDown()
+    }
+
+    /// Sessions copy their protocols when created, so every new one gets the stub.
+    /// Calling this again puts the originals back.
+    private class func swapSessionProtocols() {
         let type: AnyClass = object_getClass(URLSessionConfiguration.default)!
         let original = class_getInstanceMethod(type, #selector(getter: URLSessionConfiguration.protocolClasses))!
         let stubbed = class_getInstanceMethod(URLSessionConfiguration.self, #selector(getter: URLSessionConfiguration.agoraStubbedProtocolClasses))!

@@ -166,9 +166,12 @@ final class AudioPlayerManager: ObservableObject {
     func reloadAfterError() {
         guard let url = loadedURL else { return }
         let resumeAt = currentTime
+        let knownDuration = duration
         let held = playbackIsHeld
         load(url: url)
         playbackIsHeld = held
+        // It's the same audio, so the slider keeps its length instead of jumping.
+        duration = knownDuration
         seek(to: resumeAt)
     }
 
