@@ -763,4 +763,25 @@ final class FreeCreditsTests: XCTestCase {
         XCTAssertEqual(transcriptions, 0, "The saved transcript must be used")
         await backlog.remove(item.id)
     }
+
+    /// Setting a podcast aside must never spend AI credits on it.
+    func testAnArchivedPodcastIsNotPrepared() async throws {
+        _ = try await connect(remaining: 2, accepts: { _, _ in true }, renewed: .init(status: 500, body: "{}"))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("agora-archived-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EpisodeStore(storageDirectory: directory)
+        await store.loadLibraryIfNeeded()
+        let bare = Episode(id: UUID(), title: "Set aside", audioURL: URL(string: "https://example.com/aside.mp3")!, sourceURL: nil,
+                           prompts: [], feedURL: nil, episodeGUID: nil, transcript: "words", summary: nil, durationSeconds: 840)
+        try await store.saveEpisode(bare)
+
+        let backlog = PodcastBacklogStore.shared
+        let itemID = await backlog.queueQuestions(for: bare)
+        store.archive(id: bare.id)
+        await backlog.startAll(episodeStore: store, retryingFailures: false)
+        XCTAssertEqual(backlog.item(with: itemID)?.status, .waiting)
+        XCTAssertTrue(models.isEmpty, "An archived podcast used AI")
+        await backlog.remove(itemID)
+    }
 }

@@ -1,11 +1,5 @@
 import Foundation
 
-/// Easy Mode is the default: one guided setup, a short home screen, and no choices that
-/// have a sensible default. Turning it off in Settings brings back every control.
-enum EasyMode {
-    static let storageKey = "TheAgoraLA.EasyMode.v1"
-}
-
 /// The decisions setup makes on the listener's behalf.
 enum EasySetupPlanner {
     /// Free credits cover an estimated two or three hour-long episodes with the strongest

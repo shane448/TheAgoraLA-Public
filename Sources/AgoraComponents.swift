@@ -97,7 +97,7 @@ struct AgoraPillButtonStyle: ButtonStyle {
     }
 }
 
-/// The one main action on an Easy Mode screen: full width and hard to miss.
+/// The one main action on a screen: full width and hard to miss.
 struct AgoraLargeButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 

@@ -202,8 +202,10 @@ final class EasySetupModel: ObservableObject {
         let links = chosen.compactMap(\.link)
         if !links.isEmpty { backlog.addLinks(from: links.map(\.absoluteString)) }
         queued = chosen.compactMap { pick in
-            let item = pick.selection.flatMap(backlog.item(for:)) ?? pick.link.flatMap(backlog.item(forLink:))
-            return item.map { QueuedEpisode(id: $0.id, artworkURL: pick.artworkURL) }
+            guard let item = pick.selection.flatMap(backlog.item(for:)) ?? pick.link.flatMap(backlog.item(forLink:)) else { return nil }
+            // Adding a podcast that was archived brings it back.
+            episodeStore.restore(id: item.episodeID)
+            return QueuedEpisode(id: item.id, artworkURL: pick.artworkURL)
         }
         step = .questions
         Task { await backlog.startAll(episodeStore: episodeStore, retryingFailures: false) }
@@ -715,12 +717,14 @@ private struct EasyAIReadiness: ViewModifier {
 extension PodcastBacklogStore {
     /// Reruns one episode that failed or was interrupted, without touching the others.
     func prepareAgain(_ id: UUID, episodeStore: EpisodeStore) {
+        if let item = item(with: id) { episodeStore.restore(id: item.episodeID) }
         retry(id)
         Task { await startAll(episodeStore: episodeStore, retryingFailures: false) }
     }
 
     func addQuestions(to episodeID: UUID, episodeStore: EpisodeStore) {
         guard let episode = episodeStore.savedEpisodes.first(where: { $0.id == episodeID }) else { return }
+        episodeStore.restore(id: episodeID)
         Task {
             _ = await queueQuestions(for: episode)
             await startAll(episodeStore: episodeStore, retryingFailures: false)

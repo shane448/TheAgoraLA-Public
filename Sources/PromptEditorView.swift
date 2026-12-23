@@ -25,7 +25,7 @@ private enum PromptCountMode: String, CaseIterable, Identifiable {
 
 struct PromptEditorView: View {
     @ObservedObject var episodeStore: EpisodeStore
-    /// Off in Easy Mode, where podcasts are added through setup and this screen is
+    /// Off everywhere now: podcasts are added through setup, and this screen is
     /// only for reviewing one episode's questions.
     var showsImport = true
     let onResetPromptProgress: (UUID) -> Bool
@@ -68,7 +68,7 @@ struct PromptEditorView: View {
     /// Prompts shown before "Show more"; the rest stay one tap away in the same list.
     private static let leadingPromptCount = 3
 
-    /// Easy Mode says "question" everywhere; the full editor keeps its own wording.
+    /// The app says "question" everywhere; the retired import editor keeps its own wording.
     private var promptNoun: String { showsImport ? "Prompt" : "Question" }
 
     var body: some View {
@@ -82,7 +82,7 @@ struct PromptEditorView: View {
             // Details, prompts and manual prompts only mean something once an
             // episode exists, so a first-time listener sees two clear steps.
             if hasEpisode {
-                // Easy Mode opens this screen for the questions, so they come first.
+                // Edit Questions opens this screen, so the questions come first.
                 if showsImport { episodeDetailsCard }
                 promptsSection
                 AddPromptCard(

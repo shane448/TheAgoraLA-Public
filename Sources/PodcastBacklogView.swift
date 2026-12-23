@@ -512,9 +512,9 @@ final class PodcastBacklogStore: ObservableObject {
         return items.first { $0.identity == identity }
     }
 
-    /// Prepares everything waiting. `retryingFailures` also reruns every episode that
-    /// failed earlier; Easy Mode leaves those alone so that adding one podcast never
-    /// spends AI credits on another.
+    /// Prepares everything waiting, except archived podcasts. `retryingFailures` also reruns
+    /// every episode that failed earlier; the home screen leaves those alone so that adding
+    /// one podcast never spends AI credits on another.
     func startAll(episodeStore: EpisodeStore, retryingFailures: Bool = true) async {
         if isSubmitting {
             notice = "New podcasts will join as soon as the current submissions finish."
@@ -539,7 +539,8 @@ final class PodcastBacklogStore: ObservableObject {
         var submittedToCloud = false
         while !Task.isCancelled {
             let ids = items.filter {
-                ($0.status == .waiting || (retryingFailures && $0.status == .failed)) && !attemptedIDs.contains($0.id)
+                ($0.status == .waiting || (retryingFailures && $0.status == .failed))
+                    && !attemptedIDs.contains($0.id) && !episodeStore.isArchived($0.episodeID)
             }.map(\.id)
             guard !ids.isEmpty else { break }
             attemptedIDs.formUnion(ids)
@@ -568,7 +569,7 @@ final class PodcastBacklogStore: ObservableObject {
             notice = "Preparing and submitting \(ids.count) podcast\(ids.count == 1 ? "" : "s")..."
             for start in stride(from: 0, to: ids.count, by: 3) {
                 let end = min(start + 3, ids.count)
-                let tasks = ids[start..<end].map { id in
+                let tasks = ids[start..<end].filter { !isArchived($0, in: episodeStore) }.map { id in
                     Task { await self.submit(id: id, providerKey: providerKey) }
                 }
                 for task in tasks { await task.value }
@@ -818,7 +819,7 @@ final class PodcastBacklogStore: ObservableObject {
         await episodeStore.loadLibraryIfNeeded()
         let processingLease = AgoraProcessingLease.begin(named: "Agora podcast backlog")
         defer { processingLease.end() }
-        for (offset, id) in ids.enumerated() {
+        for (offset, id) in ids.enumerated() where !isArchived(id, in: episodeStore) {
             notice = "Preparing podcast \(offset + 1) of \(ids.count) through your connected AI. Agora keeps the screen awake while it works; interrupted work is saved for retry."
             await prepareDirectly(id: id, episodeStore: episodeStore)
         }
@@ -946,6 +947,12 @@ final class PodcastBacklogStore: ObservableObject {
 
     func item(with id: UUID) -> PodcastBacklogItem? {
         items.first { $0.id == id }
+    }
+
+    /// Checked again right before each item starts, because one can be archived while it
+    /// waits behind others.
+    private func isArchived(_ id: UUID, in episodeStore: EpisodeStore) -> Bool {
+        item(with: id).map { episodeStore.isArchived($0.episodeID) } ?? false
     }
 
     private func validateAutomaticAnalysis(_ analysis: EpisodeAnalysisResult) throws {

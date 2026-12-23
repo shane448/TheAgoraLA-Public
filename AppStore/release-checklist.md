@@ -35,7 +35,10 @@ passed. See `release-audit-2026-10-08.md` for verified results and remaining gat
 - Test Apple Podcasts show links, episode links, direct RSS links, published transcripts, and direct audio links.
 - Test one short, one 60-minute, and one 2-hour episode with a listener-owned provider account.
 - Reanalyze older saved episodes to replace previously estimated prompt times with verified audio timings. Check that questions occur only after their supporting passages and cover the whole episode.
-- Test importing two episodes before opening the backlog, relaunching and selecting both from the library.
+- Test adding two episodes through setup, relaunching and playing both from My Podcasts.
+- Swipe left on a podcast and tap the yellow Archive button; confirm it leaves My Podcasts, appears in the Backlog, and is still there after a relaunch.
+- Archive the podcast that is playing; confirm playback stops, the next podcast loads paused, and the archived one resumes at its place when played from the Backlog.
+- Confirm the Backlog button is in the home header on first launch, while listening and during a check-in.
 - Test lock-screen hands-free narration, spoken answers, real interruptions, grading, feedback and playback resumption on a physical iPhone. Verify podcast audio never overlaps feedback.
 - Test poor connectivity, expiration, server cancellation, app termination and retries without duplicate paid jobs.
 - Test Delete My Cloud Data and verify that local episodes remain available.

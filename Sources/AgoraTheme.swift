@@ -55,6 +55,9 @@ enum AgoraTheme {
     /// Terracotta dark enough for small warning text on parchment and cards (about 5.8:1).
     static let destructiveText = terracottaText
     static let handsFreeAccent = lapis
+    /// The Backlog's yellow, on its home button and on Archive. Pair it with `ink`: white
+    /// on yellow is too faint to read, and `ink` is about 9:1.
+    static let archive = Color(red: 0.97, green: 0.79, blue: 0.25)
     static let progressTrack = obsidian.opacity(0.20)
     static let shadow = Color.black.opacity(0.15)
 

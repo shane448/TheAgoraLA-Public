@@ -18,7 +18,7 @@ enum CloudAnalysisError: LocalizedError {
         }
     }
 
-    static let backgroundServiceUnavailable = "Agora's background analysis service is temporarily offline. Your podcasts are still saved in the backlog; try Analyze Backlog again when the service is restored."
+    static let backgroundServiceUnavailable = "Agora's background analysis service is temporarily offline. Your podcasts are still saved. Please try again later."
 }
 
 struct PendingCloudAnalysis: Codable {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// First launch in Easy Mode: what the app does in three lines, and one way to start.
+/// First launch: what the app does in three lines, and one way to start.
 struct EasyStartCard: View {
     let isOpeningSample: Bool
     let onStart: () -> Void
@@ -58,46 +58,80 @@ struct EasyStartCard: View {
     }
 }
 
-/// Everything the listener has added: episodes still being prepared, then the ones ready to play.
+/// One podcast the listener has added: saved, or still waiting for its questions.
+enum EasyLibraryEntry: Identifiable {
+    case episode(Episode)
+    case queued(PodcastBacklogItem)
+
+    var id: UUID {
+        switch self {
+        case .episode(let episode): return episode.id
+        case .queued(let item): return item.id
+        }
+    }
+
+    /// The ID it's archived by. A queued podcast uses the one its episode will be saved under.
+    var episodeID: UUID {
+        switch self {
+        case .episode(let episode): return episode.id
+        case .queued(let item): return item.episodeID
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .episode(let episode): return episode.title
+        case .queued(let item): return item.displayTitle
+        }
+    }
+
+    /// `onDelete` removes a saved episode, wherever it is.
+    @MainActor
+    func delete(from backlog: PodcastBacklogStore, episodeStore: EpisodeStore, onDelete: @escaping (UUID) -> Void) {
+        AgoraHaptics.warning()
+        switch self {
+        case .episode(let episode):
+            onDelete(episode.id)
+            // Its queue entry goes too, so the same episode can be added again later.
+            if let item = backlog.items.first(where: { $0.episodeID == episode.id }) {
+                Task { await backlog.remove(item.id) }
+            }
+        case .queued(let item):
+            // The row stood for a saved episode without questions, so that goes too.
+            let bareEpisode = episodeStore.savedEpisodes.first { $0.id == item.episodeID && $0.prompts.isEmpty }
+            Task {
+                await backlog.remove(item.id)
+                if let bareEpisode { onDelete(bareEpisode.id) } else { episodeStore.restore(id: item.episodeID) }
+            }
+        }
+    }
+}
+
+/// What the listener is working on: episodes still being prepared, then the ones ready to
+/// play. Archived podcasts are in the Backlog instead.
 struct EasyLibraryCard: View {
     @ObservedObject var episodeStore: EpisodeStore
     let isPlaying: Bool
     let onAdd: () -> Void
     let onListen: (UUID) -> Void
+    let onArchive: (UUID) -> Void
     let onDelete: (UUID) -> Void
 
     @ObservedObject private var backlog = PodcastBacklogStore.shared
     @StateObject private var swipe = EasySwipeState()
     @State private var pendingWork: EasyWork?
     @State private var showsAll = false
-    @State private var removal: Removal?
+    @State private var removal: EasyLibraryEntry?
 
     private static let leadingCount = 4
 
-    private enum Removal: Identifiable {
-        case episode(Episode)
-        case queued(PodcastBacklogItem)
-
-        var id: UUID {
-            switch self {
-            case .episode(let episode): return episode.id
-            case .queued(let item): return item.id
-            }
-        }
-
-        var title: String {
-            switch self {
-            case .episode(let episode): return episode.title
-            case .queued(let item): return item.displayTitle
-            }
-        }
-    }
-
     var body: some View {
-        let unfinished = backlog.orderedItems.filter { $0.status != .complete }
+        let unfinished = backlog.orderedItems.filter { $0.status != .complete && !episodeStore.isArchived($0.episodeID) }
         // An episode still getting its questions is listed once, with its progress.
         let gettingQuestions = Set(unfinished.map(\.episodeID))
-        let episodes = episodeStore.savedEpisodes.filter { !$0.prompts.isEmpty || !gettingQuestions.contains($0.id) }
+        let episodes = episodeStore.savedEpisodes.filter {
+            !episodeStore.isArchived($0.id) && (!$0.prompts.isEmpty || !gettingQuestions.contains($0.id))
+        }
         let visible = showsAll ? episodes : Array(episodes.prefix(Self.leadingCount))
 
         VStack(alignment: .leading, spacing: 12) {
@@ -114,26 +148,33 @@ struct EasyLibraryCard: View {
                 .accessibilityLabel("Add podcasts")
             }
 
+            if unfinished.isEmpty, episodes.isEmpty, episodeStore.isLibraryLoaded {
+                AgoraCard(style: .row) {
+                    Text(episodeStore.archivedIDs.isEmpty
+                        ? "Tap Add to pick a podcast."
+                        : "Your podcasts are in the Backlog. Open it at the top of this screen, or tap Add for something new.")
+                        .font(AgoraTheme.bodyFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+
             ForEach(unfinished) { item in
-                EasySwipeToDelete(id: item.id, swipe: swipe, isEnabled: !item.status.isActive) {
-                    remove(.queued(item))
-                } content: {
+                let entry = EasyLibraryEntry.queued(item)
+                EasySwipeRow(id: item.id, swipe: swipe, isEnabled: !item.status.isActive, actions: swipeActions(for: entry)) {
                     EasyQueueRow(item: item, artworkURL: item.artworkURL, isQueueRunning: backlog.isSubmitting) {
                         guard !swipe.isSwiping else { return }
                         pendingWork = .prepare(item.id)
                     }
                     .contextMenu {
-                        if !item.status.isActive {
-                            Button("Remove", role: .destructive) { removal = .queued(item) }
-                        }
+                        if !item.status.isActive { menuActions(for: entry) }
                     }
                 }
             }
 
             ForEach(visible) { episode in
-                EasySwipeToDelete(id: episode.id, swipe: swipe) {
-                    remove(.episode(episode))
-                } content: {
+                EasySwipeRow(id: episode.id, swipe: swipe, actions: swipeActions(for: .episode(episode))) {
                     episodeRow(episode)
                 }
             }
@@ -160,19 +201,7 @@ struct EasyLibraryCard: View {
             case .addPicks: break
             }
         }
-        .confirmationDialog(
-            removal.map { "Remove \u{201C}\($0.title)\u{201D}?" } ?? "",
-            isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
-            titleVisibility: .visible,
-            presenting: removal
-        ) { removal in
-            Button("Remove", role: .destructive) { remove(removal) }
-            Button("Keep", role: .cancel) {}
-        } message: { removal in
-            if case .episode = removal {
-                Text("Its questions and your answers are deleted from this device.")
-            }
-        }
+        .easyRemovalConfirmation(for: $removal, onRemove: delete)
     }
 
     private func episodeRow(_ episode: Episode) -> some View {
@@ -182,34 +211,11 @@ struct EasyLibraryCard: View {
             guard !swipe.isSwiping else { return }
             if hasQuestions { onListen(episode.id) } else { pendingWork = .addQuestions(episode.id) }
         } label: {
-            AgoraCard(style: .row) {
-                HStack(spacing: 14) {
-                    EasyArtwork(url: episode.artworkURL, size: 56)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(episode.title)
-                            .font(AgoraTheme.cardTitleFont)
-                            .foregroundStyle(AgoraTheme.ink)
-                            .easyLineLimit(2)
-                        Text(EasySetupPlanner.episodeDetail(
-                            date: nil,
-                            duration: episode.durationSeconds,
-                            questionCount: episode.prompts.count
-                        ))
-                        .font(AgoraTheme.footnoteFont)
-                        .foregroundStyle(AgoraTheme.inkMuted)
-                        if !hasQuestions {
-                            Text("Tap to add questions")
-                                .font(AgoraTheme.footnoteFont.weight(.semibold))
-                                .foregroundStyle(AgoraTheme.accentText)
-                        }
-                    }
-                    .multilineTextAlignment(.leading)
-                    Spacer(minLength: 8)
-                    Image(systemName: !hasQuestions ? "plus.circle.fill" : isCurrent && isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.title)
-                        .foregroundStyle(AgoraTheme.accentText)
-                }
-            }
+            EasyPodcastRow(
+                entry: .episode(episode),
+                note: hasQuestions ? nil : "Tap to add questions",
+                symbol: !hasQuestions ? "plus.circle.fill" : isCurrent && isPlaying ? "pause.circle.fill" : "play.circle.fill"
+            )
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -218,24 +224,226 @@ struct EasyLibraryCard: View {
             if !hasQuestions {
                 Button(isCurrent && isPlaying ? "Pause" : "Play Without Questions") { onListen(episode.id) }
             }
-            Button("Remove", role: .destructive) { removal = .episode(episode) }
+            menuActions(for: .episode(episode))
         }
     }
 
-    private func remove(_ removal: Removal) {
-        AgoraHaptics.warning()
-        switch removal {
-        case .episode(let episode):
-            onDelete(episode.id)
-            // Its queue entry goes too, so the same episode can be added again later.
-            if let item = backlog.items.first(where: { $0.episodeID == episode.id }) {
-                Task { await backlog.remove(item.id) }
+    private func swipeActions(for entry: EasyLibraryEntry) -> [EasySwipeAction] {
+        [.archive { archive(entry) }, .delete { delete(entry) }]
+    }
+
+    @ViewBuilder
+    private func menuActions(for entry: EasyLibraryEntry) -> some View {
+        Button { archive(entry) } label: { Label("Archive to Backlog", systemImage: "archivebox") }
+        Button("Remove", role: .destructive) { removal = entry }
+    }
+
+    private func archive(_ entry: EasyLibraryEntry) {
+        AgoraHaptics.success()
+        withAnimation(.easeInOut(duration: 0.25)) { onArchive(entry.episodeID) }
+    }
+
+    private func delete(_ entry: EasyLibraryEntry) {
+        entry.delete(from: backlog, episodeStore: episodeStore, onDelete: onDelete)
+    }
+}
+
+/// Podcasts set aside for later. Playing one, or moving it back, returns it to My Podcasts.
+struct EasyBacklogView: View {
+    @ObservedObject var episodeStore: EpisodeStore
+    let onListen: (UUID) -> Void
+    let onDelete: (UUID) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var backlog = PodcastBacklogStore.shared
+    @StateObject private var swipe = EasySwipeState()
+    @State private var removal: EasyLibraryEntry?
+
+    /// Most recently archived first.
+    private var entries: [EasyLibraryEntry] {
+        episodeStore.archivedIDs.compactMap { id in
+            let episode = episodeStore.savedEpisodes.first { $0.id == id }
+            if let episode, !episode.prompts.isEmpty { return .episode(episode) }
+            if let item = backlog.items.first(where: { $0.episodeID == id && $0.status != .complete }) { return .queued(item) }
+            return episode.map { .episode($0) }
+        }
+    }
+
+    var body: some View {
+        let listed = entries
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if !listed.isEmpty {
+                        Text("Tap a podcast to play it and move it back to My Podcasts. Swipe left for more.")
+                            .font(AgoraTheme.bodyFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 4)
+                    } else if episodeStore.isLibraryLoaded {
+                        emptyCard
+                    }
+
+                    ForEach(listed) { entry in
+                        EasySwipeRow(
+                            id: entry.id,
+                            swipe: swipe,
+                            actions: [.moveBack { moveBack(entry) }, .delete { delete(entry) }]
+                        ) {
+                            row(entry)
+                        }
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
+            .background(AgoraBackgroundView())
+            .navigationTitle("Backlog")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .fontWeight(.semibold)
+                }
+            }
+        }
+        .tint(AgoraTheme.accentText)
+        .task { await episodeStore.loadLibraryIfNeeded() }
+        .easyRemovalConfirmation(for: $removal, onRemove: delete)
+        .episodeSaveErrorAlert(episodeStore)
+    }
+
+    private func row(_ entry: EasyLibraryEntry) -> some View {
+        let isReady: Bool
+        if case .episode(let episode) = entry { isReady = !episode.prompts.isEmpty } else { isReady = false }
+        return Button {
+            guard !swipe.isSwiping else { return }
+            if isReady {
+                dismiss()
+                onListen(entry.episodeID)
+            } else {
+                moveBack(entry)
+            }
+        } label: {
+            EasyPodcastRow(
+                entry: entry,
+                note: isReady ? nil : "No questions yet. Tap to move back.",
+                symbol: isReady ? "play.circle.fill" : "arrow.uturn.backward.circle.fill"
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(isReady ? "Plays this episode and moves it back to My Podcasts" : "Moves this episode back to My Podcasts")
+        .contextMenu {
+            Button { moveBack(entry) } label: { Label("Move to My Podcasts", systemImage: "arrow.uturn.backward") }
+            Button("Remove", role: .destructive) { removal = entry }
+        }
+    }
+
+    private var emptyCard: some View {
+        AgoraCard {
+            VStack(spacing: 12) {
+                Image(systemName: "archivebox.fill")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(AgoraTheme.ink)
+                    .frame(width: 60, height: 60)
+                    .background(Circle().fill(AgoraTheme.archive))
+                    .accessibilityHidden(true)
+                Text("Nothing in your Backlog")
+                    .font(AgoraTheme.cardValueFont)
+                    .foregroundStyle(AgoraTheme.ink)
+                Text("To save a podcast for later, swipe left on it in My Podcasts and tap Archive.")
+                    .font(AgoraTheme.bodyFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func moveBack(_ entry: EasyLibraryEntry) {
+        AgoraHaptics.success()
+        withAnimation(.easeInOut(duration: 0.25)) { episodeStore.restore(id: entry.episodeID) }
+    }
+
+    private func delete(_ entry: EasyLibraryEntry) {
+        entry.delete(from: backlog, episodeStore: episodeStore, onDelete: onDelete)
+    }
+}
+
+/// How a podcast looks in both lists.
+private struct EasyPodcastRow: View {
+    let entry: EasyLibraryEntry
+    let note: String?
+    let symbol: String
+
+    private var artworkURL: URL? {
+        switch entry {
+        case .episode(let episode): return episode.artworkURL
+        case .queued(let item): return item.artworkURL
+        }
+    }
+
+    private var detail: String {
+        switch entry {
+        case .episode(let episode):
+            return EasySetupPlanner.episodeDetail(date: nil, duration: episode.durationSeconds, questionCount: episode.prompts.count)
         case .queued(let item):
-            Task { await backlog.remove(item.id) }
-            // The row stood for a saved episode without questions, so that goes too.
-            if let episode = episodeStore.savedEpisodes.first(where: { $0.id == item.episodeID }), episode.prompts.isEmpty {
-                onDelete(episode.id)
+            return EasySetupPlanner.episodeDetail(date: nil, duration: item.durationSeconds)
+        }
+    }
+
+    var body: some View {
+        AgoraCard(style: .row) {
+            HStack(spacing: 14) {
+                EasyArtwork(url: artworkURL, size: 56)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(entry.title)
+                        .font(AgoraTheme.cardTitleFont)
+                        .foregroundStyle(AgoraTheme.ink)
+                        .easyLineLimit(2)
+                    if !detail.isEmpty {
+                        Text(detail)
+                            .font(AgoraTheme.footnoteFont)
+                            .foregroundStyle(AgoraTheme.inkMuted)
+                    }
+                    if let note {
+                        Text(note)
+                            .font(AgoraTheme.footnoteFont.weight(.semibold))
+                            .foregroundStyle(AgoraTheme.accentText)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Image(systemName: symbol)
+                    .font(.title)
+                    .foregroundStyle(AgoraTheme.accentText)
+            }
+        }
+    }
+}
+
+private extension View {
+    /// Asks before removing a podcast from its menu. Swiping to Delete doesn't ask again.
+    func easyRemovalConfirmation(
+        for removal: Binding<EasyLibraryEntry?>,
+        onRemove: @escaping (EasyLibraryEntry) -> Void
+    ) -> some View {
+        confirmationDialog(
+            removal.wrappedValue.map { "Remove \u{201C}\($0.title)\u{201D}?" } ?? "",
+            isPresented: Binding(get: { removal.wrappedValue != nil }, set: { if !$0 { removal.wrappedValue = nil } }),
+            titleVisibility: .visible,
+            presenting: removal.wrappedValue
+        ) { entry in
+            Button("Remove", role: .destructive) { onRemove(entry) }
+            Button("Keep", role: .cancel) {}
+        } message: { entry in
+            if case .episode = entry {
+                Text("Its questions and your answers are deleted from this device.")
             }
         }
     }
@@ -282,39 +490,62 @@ final class EasySwipeState: ObservableObject {
     var isSwiping = false
 }
 
-/// Swiping a row left uncovers a red Delete button. `swipeActions` works only inside a
-/// `List`, and these rows sit on the scrolling home screen.
-struct EasySwipeToDelete<Content: View>: View {
+/// One button uncovered by swiping a row left.
+struct EasySwipeAction: Identifiable {
+    let title: String
+    let symbol: String
+    let color: Color
+    let labelColor: Color
+    let perform: () -> Void
+
+    var id: String { title }
+
+    static func archive(_ perform: @escaping () -> Void) -> EasySwipeAction {
+        EasySwipeAction(title: "Archive", symbol: "archivebox.fill", color: AgoraTheme.archive, labelColor: AgoraTheme.ink, perform: perform)
+    }
+
+    static func moveBack(_ perform: @escaping () -> Void) -> EasySwipeAction {
+        EasySwipeAction(title: "Move Back", symbol: "arrow.uturn.backward", color: AgoraTheme.archive, labelColor: AgoraTheme.ink, perform: perform)
+    }
+
+    static func delete(_ perform: @escaping () -> Void) -> EasySwipeAction {
+        EasySwipeAction(title: "Delete", symbol: "trash.fill", color: .red, labelColor: .white, perform: perform)
+    }
+}
+
+/// Swiping a row left uncovers its buttons. `swipeActions` works only inside a `List`, and
+/// these rows sit on a scrolling screen.
+struct EasySwipeRow<Content: View>: View {
     let id: UUID
     @ObservedObject var swipe: EasySwipeState
     let isEnabled: Bool
-    let onDelete: () -> Void
+    let actions: [EasySwipeAction]
     let content: Content
 
     @State private var drag: CGFloat = 0
     @State private var isHorizontal: Bool?
-    @ScaledMetric(relativeTo: .footnote) private var buttonWidth: CGFloat = 84
+    @ScaledMetric(relativeTo: .footnote) private var buttonWidth: CGFloat = 78
 
     init(
         id: UUID,
         swipe: EasySwipeState,
         isEnabled: Bool = true,
-        onDelete: @escaping () -> Void,
+        actions: [EasySwipeAction],
         @ViewBuilder content: () -> Content
     ) {
         self.id = id
         self.swipe = swipe
         self.isEnabled = isEnabled
-        self.onDelete = onDelete
+        self.actions = actions
         self.content = content()
     }
 
     private var isOpen: Bool { isEnabled && swipe.openID == id }
-    private var openWidth: CGFloat { min(buttonWidth, 130) + 8 }
+    private var openWidth: CGFloat { (min(buttonWidth, 120) + 8) * CGFloat(actions.count) }
 
     private var offset: CGFloat {
         let resting = isOpen ? -openWidth : 0
-        // Past the button, the row gives only a little.
+        // Past the buttons, the row gives only a little.
         let moved = min(0, resting + drag)
         return moved < -openWidth ? -openWidth + (moved + openWidth) * 0.25 : moved
     }
@@ -331,25 +562,33 @@ struct EasySwipeToDelete<Content: View>: View {
             }
             .offset(x: offset)
             .background(alignment: .trailing) {
-                if offset < -1 { deleteButton }
+                if offset < -1 { buttons }
             }
             .modifier(EasySwipeGesture(isEnabled: isEnabled, fallback: dragGesture, onChange: swiped, onEnd: endSwipe))
             .accessibilityActions {
-                if isEnabled { Button("Delete", action: delete) }
+                if isEnabled {
+                    ForEach(actions) { action in
+                        Button(action.title) { run(action) }
+                    }
+                }
             }
     }
 
-    private var deleteButton: some View {
-        Button(role: .destructive, action: delete) {
-            VStack(spacing: 4) {
-                Image(systemName: "trash.fill").font(.title3)
-                Text("Delete").font(AgoraTheme.footnoteFont.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
+    private var buttons: some View {
+        HStack(spacing: 8) {
+            ForEach(actions) { action in
+                Button { run(action) } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: action.symbol).font(.title3)
+                        Text(action.title).font(AgoraTheme.footnoteFont.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .foregroundStyle(action.labelColor)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(action.color))
+                }
+                .buttonStyle(.plain)
             }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.red))
         }
-        .buttonStyle(.plain)
         .frame(width: max(0, -offset - 8))
         .clipped()
         .accessibilityHidden(!isOpen)
@@ -391,10 +630,10 @@ struct EasySwipeToDelete<Content: View>: View {
         withAnimation(.easeOut(duration: 0.2)) { swipe.openID = nil }
     }
 
-    private func delete() {
+    private func run(_ action: EasySwipeAction) {
         withAnimation(.easeInOut(duration: 0.25)) {
             swipe.openID = nil
-            onDelete()
+            action.perform()
         }
     }
 }

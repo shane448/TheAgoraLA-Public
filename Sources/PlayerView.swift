@@ -475,7 +475,6 @@ struct PlaybackSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @EnvironmentObject private var aiAccount: AIAccountStore
-    @AppStorage(EasyMode.storageKey) private var easyMode = true
     @State private var showAIAccount = false
 
     var body: some View {
@@ -485,7 +484,7 @@ struct PlaybackSettingsView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
-                        easyModeSettings
+                        aiAccountSettings
                         interactiveSettings
                         handsFreeSettings
                     }
@@ -505,42 +504,27 @@ struct PlaybackSettingsView: View {
         .tint(AgoraTheme.accentText)
     }
 
-    private var easyModeSettings: some View {
+    private var aiAccountSettings: some View {
         AgoraCard {
-            VStack(alignment: .leading, spacing: 10) {
-                Toggle("Easy Mode", isOn: $easyMode)
-                    .font(AgoraTheme.cardTitleFont)
-                    .foregroundStyle(AgoraTheme.ink)
-                    .toggleStyle(SwitchToggleStyle(tint: AgoraTheme.accentText))
-
-                Text("Simple screens and automatic questions. Turn off for the full editor and backlog.")
-                    .font(AgoraTheme.footnoteFont)
-                    .foregroundStyle(AgoraTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Divider()
-
-                Button {
-                    showAIAccount = true
-                } label: {
-                    HStack {
-                        Text("AI Account")
-                            .font(AgoraTheme.cardTitleFont)
-                            .foregroundStyle(AgoraTheme.ink)
-                        Spacer()
-                        Text(aiAccountStatus)
-                            .font(AgoraTheme.footnoteFont)
-                            .foregroundStyle(AgoraTheme.inkMuted)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(AgoraTheme.inkMuted)
-                            .accessibilityHidden(true)
-                    }
-                    .agoraMinimumTapTarget()
+            Button {
+                showAIAccount = true
+            } label: {
+                HStack {
+                    Text("AI Account")
+                        .font(AgoraTheme.cardTitleFont)
+                        .foregroundStyle(AgoraTheme.ink)
+                    Spacer()
+                    Text(aiAccountStatus)
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                        .accessibilityHidden(true)
                 }
-                .buttonStyle(.plain)
+                .agoraMinimumTapTarget()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.plain)
         }
         .sheet(isPresented: $showAIAccount) {
             AIAccountView()

@@ -9,9 +9,9 @@ struct ContentView: View {
     @State private var showAIAccount = false
     @State private var showPlaybackSettings = false
     @State private var showEasySetup = false
+    @State private var showBacklog = false
     /// Counts episode changes made from the list, each of which scrolls back up to the player.
     @State private var episodeChanges = 0
-    @AppStorage(EasyMode.storageKey) private var easyMode = true
     @ObservedObject private var backlog = PodcastBacklogStore.shared
     @State private var isOpeningSample = false
     @ScaledMetric(relativeTo: .title3) private var headerButtonSize: CGFloat = 44
@@ -27,28 +27,10 @@ struct ContentView: View {
                             header
                                 .id("homeTop")
 
-                            if easyMode {
-                                easyHome
-                            } else if hasConfiguredEpisode {
-                                episodeEditorButton
+                            home
 
-                                if !hasUsableAI {
-                                    aiSetupCard
-                                }
-
-                                PlayerView(viewModel: viewModel)
-                            } else {
-                                // First run: one card with one clear next step.
-                                onboardingCard
-                            }
-
-                            if easyMode {
-                                if hasConfiguredEpisode { pointsCard }
-                                EasySupportRow()
-                            } else {
-                                donationCard
-                                pointsCard
-                            }
+                            if hasConfiguredEpisode { pointsCard }
+                            EasySupportRow()
                             legalLinks
                         }
                         .padding(.top, 20)
@@ -72,13 +54,13 @@ struct ContentView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .episodeSaveErrorAlert(episodeStore, isSuppressed: showEditor || showEasySetup)
+            .episodeSaveErrorAlert(episodeStore, isSuppressed: showEditor || showEasySetup || showBacklog)
             .sheet(isPresented: $showEditor) {
                 // The editor supplies its own title, Done button and dismissal rules
                 // through this NavigationStack's bar, so they stay put while scrolling.
                 NavigationStack {
                     ScrollView {
-                        PromptEditorView(episodeStore: episodeStore, showsImport: !easyMode) { episodeID in
+                        PromptEditorView(episodeStore: episodeStore, showsImport: false) { episodeID in
                             guard episodeStore.episode.id == episodeID else { return false }
                             viewModel.updateEpisode(episodeStore.episode)
                             return viewModel.resetPromptProgress(for: episodeID)
@@ -101,6 +83,9 @@ struct ContentView: View {
             .sheet(isPresented: $showPlaybackSettings) {
                 PlaybackSettingsView(viewModel: viewModel)
                     .environmentObject(aiAccount)
+            }
+            .sheet(isPresented: $showBacklog) {
+                EasyBacklogView(episodeStore: episodeStore, onListen: listen, onDelete: delete)
             }
             .fullScreenCover(isPresented: $showEasySetup) {
                 EasySetupView(episodeStore: episodeStore, onListen: listen)
@@ -129,7 +114,7 @@ struct ContentView: View {
             .alert("Free Credits Used", isPresented: Binding(
                 get: {
                     aiAccount.freeCreditsNoticePending && !aiAccount.isConnected
-                        && !showEditor && !showAIAccount && !showPlaybackSettings && !showEasySetup
+                        && !showEditor && !showAIAccount && !showPlaybackSettings && !showEasySetup && !showBacklog
                 },
                 set: { if !$0 { aiAccount.freeCreditsNoticePending = false } }
             )) {
@@ -150,9 +135,9 @@ struct ContentView: View {
         .tint(AgoraTheme.accentText)
     }
 
-    /// Easy Mode shows one thing to do at a time: start, then listen.
+    /// One thing to do at a time: start, then listen.
     @ViewBuilder
-    private var easyHome: some View {
+    private var home: some View {
         if hasConfiguredEpisode {
             PlayerView(viewModel: viewModel)
 
@@ -168,15 +153,16 @@ struct ContentView: View {
             }
         }
 
-        if hasConfiguredEpisode || !backlog.items.isEmpty {
+        if hasConfiguredEpisode || !backlog.items.isEmpty || !episodeStore.archivedIDs.isEmpty {
             // Answers can't be graded without AI, so this one notice stays until it's fixed.
-            if onboardingState == .usedUp { aiSetupCard }
+            if needsOwnAI { freeCreditsUsedCard }
 
             EasyLibraryCard(
                 episodeStore: episodeStore,
                 isPlaying: viewModel.isPlaying,
                 onAdd: { showEasySetup = true },
                 onListen: listen,
+                onArchive: archive,
                 onDelete: delete
             )
         } else {
@@ -203,6 +189,13 @@ struct ContentView: View {
         }
     }
 
+    /// Sets a podcast aside in the Backlog. When it's the one in the player, the next
+    /// podcast is loaded, paused, and this one's place is kept.
+    private func archive(episodeID: UUID) {
+        episodeStore.archive(id: episodeID)
+        viewModel.updateEpisode(episodeStore.episode)
+    }
+
     private func delete(episodeID: UUID) {
         episodeStore.deleteSavedEpisode(id: episodeID)
         viewModel.updateEpisode(episodeStore.episode)
@@ -213,149 +206,13 @@ struct ContentView: View {
         !episodeStore.episode.audioURL.isFileURL
     }
 
-    private var hasUsableAI: Bool {
-        aiAccount.isConnected
+    /// Free credits are spent and no account of the listener's own is connected.
+    private var needsOwnAI: Bool {
+        !aiAccount.isConnected && !aiAccount.canStartFreeCredits && aiAccount.freeCreditsUsedUp
     }
 
     private var freeCreditsUsedUpExplanation: String {
         "\(AgoraFreeCredits.usedUpMessage) It takes about a minute."
-    }
-
-    private var aiSetupTitle: String {
-        if aiAccount.canStartFreeCredits { return "Free AI Credits Included" }
-        if aiAccount.freeCreditsUsedUp { return "Free Credits Used" }
-        return "Connect Your AI"
-    }
-
-    private var aiSetupDetail: String {
-        if aiAccount.canStartFreeCredits {
-            return "The Agora covers your first AI usage, with no account or setup. Import a podcast to begin."
-        }
-        if aiAccount.freeCreditsUsedUp {
-            return "\(AgoraFreeCredits.usedUpMessage) It takes about a minute."
-        }
-        return "Connect a personal AI provider account. The Agora is free and never sells credits or receives payment for AI usage."
-    }
-
-    private enum OnboardingState {
-        case ready, freeCredits, usedUp, needsOwnAI
-    }
-
-    private var onboardingState: OnboardingState {
-        if hasUsableAI { return .ready }
-        if aiAccount.canStartFreeCredits { return .freeCredits }
-        if aiAccount.freeCreditsUsedUp { return .usedUp }
-        return .needsOwnAI
-    }
-
-    private var onboardingDetail: String {
-        let what = "Import any podcast and Agora pauses after key moments to ask you about what you just heard."
-        switch onboardingState {
-        case .ready:
-            return "\(what) Or start with the ready-made sample episode."
-        case .freeCredits:
-            return "\(what) The Agora covers your first AI usage, so there's no account or setup. Or start with the sample episode."
-        case .usedUp:
-            return "You've used the free AI credits provided by The Agora LA. To keep importing podcasts, please connect your own AI. It takes about a minute. The sample episode needs no AI."
-        case .needsOwnAI:
-            return "\(what) Importing uses your own AI account, which takes about a minute to connect. The sample episode needs no AI account."
-        }
-    }
-
-    private var onboardingCard: some View {
-        AgoraCard {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Listen, then talk it through")
-                    .font(AgoraTheme.cardValueFont)
-                    .foregroundStyle(AgoraTheme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(onboardingDetail)
-                    .font(AgoraTheme.bodyFont)
-                    .foregroundStyle(AgoraTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if onboardingState == .usedUp {
-                    Button {
-                        showAIAccount = true
-                    } label: {
-                        Label("Connect My AI", systemImage: "person.badge.key.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(AgoraPillButtonStyle())
-                } else {
-                    Button {
-                        showEditor = true
-                    } label: {
-                        Label("Import a Podcast", systemImage: "plus.circle.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(AgoraPillButtonStyle())
-                    .accessibilityHint("Opens podcast import")
-                }
-
-                Button {
-                    openSampleEpisode()
-                } label: {
-                    HStack(spacing: 8) {
-                        if isOpeningSample {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "play.circle.fill")
-                        }
-                        Text("Try the Sample Episode")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(AgoraOutlineButtonStyle())
-                .disabled(isOpeningSample)
-                .accessibilityHint("Opens a sample episode from Inside The Agora LA with questions already prepared")
-
-                switch onboardingState {
-                case .freeCredits:
-                    Button("Use My Own AI Instead") { showAIAccount = true }
-                        .font(AgoraTheme.footnoteFont.weight(.semibold))
-                        .foregroundStyle(AgoraTheme.accentText)
-                        .frame(maxWidth: .infinity)
-                        .agoraMinimumTapTarget()
-                case .needsOwnAI:
-                    Button("Connect Your AI") { showAIAccount = true }
-                        .font(AgoraTheme.footnoteFont.weight(.semibold))
-                        .foregroundStyle(AgoraTheme.accentText)
-                        .frame(maxWidth: .infinity)
-                        .agoraMinimumTapTarget()
-                case .ready, .usedUp:
-                    EmptyView()
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 16)
-    }
-
-    private var episodeEditorButton: some View {
-        Button {
-            showEditor = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.title3.weight(.semibold))
-
-                Text("Edit Episode & Prompts")
-                    .font(AgoraTheme.buttonFont)
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.bold))
-                    .accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 7)
-        }
-        .buttonStyle(AgoraPillButtonStyle())
-        .padding(.horizontal, 16)
-        .accessibilityHint("Opens episode details, prompt editing and podcast import")
     }
 
     private var header: some View {
@@ -369,66 +226,65 @@ struct ContentView: View {
                 .layoutPriority(1)
 
             Spacer()
-            Button {
-                showPlaybackSettings = true
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.headline)
-                    .foregroundStyle(AgoraTheme.accentText)
-                    .frame(width: headerButtonSize, height: headerButtonSize)
-                    .background(Circle().fill(AgoraTheme.cardSurface))
+            headerButton("Backlog", symbol: "archivebox.fill", symbolColor: AgoraTheme.ink, fill: AgoraTheme.archive) {
+                showBacklog = true
             }
-            .accessibilityLabel("Settings")
-
-            // Easy Mode keeps AI Setup inside Settings; it opens by itself when needed.
-            if !easyMode {
-                Button {
-                    showAIAccount = true
-                } label: {
-                    // "brain.head.profile" (iOS 14+); the filled variant needs iOS 17.
-                    Image(systemName: hasUsableAI ? "brain.head.profile" : "person.badge.key.fill")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(AgoraTheme.accentText)
-                        .frame(width: headerButtonSize, height: headerButtonSize)
-                        .background(Circle().fill(AgoraTheme.cardSurface))
-                }
-                .accessibilityLabel(hasUsableAI ? "AI setup, ready" : "Set up AI")
+            .accessibilityValue("\(episodeStore.archivedIDs.count) podcast\(episodeStore.archivedIDs.count == 1 ? "" : "s")")
+            .accessibilityHint("Opens the podcasts you archived")
+            headerButton("Settings", symbol: "gearshape.fill", symbolColor: AgoraTheme.accentText, fill: AgoraTheme.cardSurface) {
+                showPlaybackSettings = true
             }
         }
         .padding(.horizontal, 20)
     }
 
-    private var aiSetupCard: some View {
+    private func headerButton(
+        _ title: String,
+        symbol: String,
+        symbolColor: Color,
+        fill: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        // Two buttons share the header with the title, so they stop growing before it's squeezed out.
+        let size = min(headerButtonSize, 60)
+        return Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.headline)
+                    .foregroundStyle(symbolColor)
+                    .frame(width: size, height: size)
+                    .background(Circle().fill(fill))
+                Text(title)
+                    .font(AgoraTheme.tagFont)
+                    .foregroundStyle(AgoraTheme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(maxWidth: size + 8)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+
+    private var freeCreditsUsedCard: some View {
         AgoraCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Image(systemName: aiAccount.canStartFreeCredits ? "gift.fill" : "person.badge.key.fill")
+                    Image(systemName: "person.badge.key.fill")
                         .foregroundStyle(AgoraTheme.accentText)
                         .accessibilityHidden(true)
-                    Text(aiSetupTitle)
+                    Text("Free Credits Used")
                         .font(AgoraTheme.cardTitleFont)
                         .foregroundStyle(AgoraTheme.ink)
                 }
-                Text(aiSetupDetail)
+                Text(freeCreditsUsedUpExplanation)
                     .font(AgoraTheme.bodyFont)
                     .foregroundStyle(AgoraTheme.inkMuted)
-                if aiAccount.canStartFreeCredits {
-                    Button("Import a Podcast") {
-                        showEditor = true
-                    }
-                    .buttonStyle(AgoraPillButtonStyle())
-                    Button("Use My Own AI Instead") {
-                        showAIAccount = true
-                    }
-                    .font(AgoraTheme.footnoteFont.weight(.semibold))
-                    .foregroundStyle(AgoraTheme.accentText)
-                    .agoraMinimumTapTarget()
-                } else {
-                    Button(aiAccount.freeCreditsUsedUp ? "Connect My AI" : "Connect Your AI") {
-                        showAIAccount = true
-                    }
-                    .buttonStyle(AgoraPillButtonStyle())
+                Button("Connect My AI") {
+                    showAIAccount = true
                 }
+                .buttonStyle(AgoraPillButtonStyle())
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -463,12 +319,6 @@ struct ContentView: View {
                         Text("\(pointsStore.currentLevel.title) · \(pointsStore.totalPoints) points")
                             .font(AgoraTheme.footnoteFont)
                             .foregroundStyle(AgoraTheme.inkMuted)
-
-                        if !easyMode {
-                            Text("View your training arc")
-                                .font(AgoraTheme.bodyFont)
-                                .foregroundStyle(AgoraTheme.ink)
-                        }
                     }
 
                     Spacer()
@@ -487,44 +337,6 @@ struct ContentView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Agora Points. \(pointsStore.currentLevel.title), \(pointsStore.totalPoints) points.")
         .accessibilityHint("Shows your training arc")
-        .padding(.horizontal, 16)
-    }
-
-    private var donationCard: some View {
-        AgoraCard {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    Image(systemName: "heart.fill")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(AgoraTheme.accentText)
-                        .accessibilityHidden(true)
-                    Text("Keep the Public Square Open")
-                        .font(AgoraTheme.cardTitleFont)
-                        .foregroundStyle(AgoraTheme.ink)
-                    Spacer()
-                    AgoraTag(text: "501(c)(3)", uppercased: false)
-                }
-
-                Text("Donations support free public forums, educational resources, distinguished speakers, wider media access, and The Agora's long-term public-learning mission.")
-                    .font(AgoraTheme.bodyFont)
-                    .foregroundStyle(AgoraTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Link(destination: AppLinks.paypalDonation) {
-                    HStack {
-                        Text("Donate Securely with PayPal")
-                        Spacer()
-                        Image(systemName: "arrow.up.right")
-                    }
-                }
-                .buttonStyle(AgoraPillButtonStyle())
-
-                Text("Opens The Agora LA's secure PayPal donation page. Donations never unlock app features.")
-                    .font(AgoraTheme.footnoteFont)
-                    .foregroundStyle(AgoraTheme.inkMuted)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
         .padding(.horizontal, 16)
     }
 

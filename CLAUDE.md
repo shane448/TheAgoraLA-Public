@@ -42,15 +42,19 @@ New listeners start on free AI credits paid by The Agora: the `FreeCredits/` Clo
 
 AI models are named once, in `AIModel` (`Sources/AIAccountStore.swift`). They use OpenRouter's `~…-latest` names, so listeners get each new version in a family without an app update. Questions use the strongest model by default on a listener's own account and the strong one, a step down, on free credits; scanning and grading use the small one. Don't replace these with fixed version names.
 
-### Easy Mode
+### Home, setup and the Backlog
 
-Easy Mode (`EasyMode.storageKey`, on by default, switched off in Settings) is the listener's normal path:
+There is one layout, with no mode switch:
 
+- `EasyHomeView.swift`: the first-launch card, the My Podcasts list (`EasyLibraryCard`) and the Backlog (`EasyBacklogView`).
 - `EasySetupView`: a three-step setup. Pick up to three podcasts (search, Apple's Top Shows, or a pasted link), check the suggested episodes, then wait while questions are added.
-- `EasyHomeView`: the first-launch card and the My Podcasts list.
 - `EasySetupPlanner`: the choices setup makes for the listener, tested by `Scripts/test-easy-setup.sh`.
 
-It uses the same `PodcastBacklogStore` queue and AI pipeline as the backlog, so analysis changes belong there, not in the Easy Mode screens. Keep each setup step to one question and one main button. With Easy Mode off, the full editor and backlog appear unchanged.
+The Backlog holds podcasts the listener set aside. Swiping left on a podcast offers Archive (yellow) and Delete (red), and the yellow Backlog button stays in the home header in every state. `EpisodeStore.archivedIDs` is the only record of what's archived; questions, answers and position are kept. The episode in the player is never archived: playing one moves it back to My Podcasts. An archived podcast must never use AI credits in the background.
+
+`PodcastBacklogStore` is something else, despite its name: the queue that prepares episodes. Setup and the home screen share it and its AI pipeline, so analysis changes belong there, not in the screens. Keep each setup step to one question and one main button.
+
+The earlier multi-link screen (`PodcastBacklogView`) and the import half of `PromptEditorView` (`showsImport`) are no longer reachable. Don't add to them.
 
 ## Verification
 

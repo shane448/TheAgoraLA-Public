@@ -59,6 +59,10 @@ struct EpisodeAnalysisResult {
         for episode in afterDelete.savedEpisodes { afterDelete.deleteSavedEpisode(id: episode.id) }
         precondition(afterDelete.savedEpisodes.isEmpty && afterDelete.episode.audioURL.isFileURL, "Deleting everything must leave the player empty.")
 
+        // The deletions above save in the background; wait for them before reading the file.
+        try await afterDelete.saveAnalysis(analysis, expectedAudioURL: afterDelete.episode.audioURL)
+        try await checkArchiving()
+
         // One unreadable episode no longer hides the rest, and the original file is kept.
         let intact = try Data(contentsOf: libraryURL)
         var entries = try JSONSerialization.jsonObject(with: intact) as! [Any]
@@ -88,6 +92,55 @@ struct EpisodeAnalysisResult {
         } catch { }
         let retained = try Data(contentsOf: libraryURL)
         precondition(retained == damaged)
-        print("PASS: multiple imports survive relaunch; caption evidence timing; legacy decoding; damaged library preservation; coalesced saves; tolerant library loading with backup.")
+        print("PASS: multiple imports survive relaunch; caption evidence timing; legacy decoding; damaged library preservation; coalesced saves; tolerant library loading with backup; archiving to the Backlog and back.")
+    }
+
+    /// Archived podcasts leave the player and the list but keep everything, across relaunches.
+    @MainActor static func checkArchiving() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("agora-archive-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func episode(_ title: String) -> Episode {
+            Episode(id: UUID(), title: title, audioURL: URL(string: "https://example.com/\(title).mp3")!, sourceURL: nil, prompts: [],
+                    feedURL: nil, episodeGUID: nil, transcript: "Words of \(title)", summary: nil, durationSeconds: 3600)
+        }
+        func reopen() async -> EpisodeStore {
+            let store = EpisodeStore(storageDirectory: directory)
+            await store.loadLibraryIfNeeded()
+            return store
+        }
+        let one = episode("one"), two = episode("two"), three = episode("three")
+        let store = await reopen()
+        for saved in [one, two] { try await store.saveEpisode(saved) }
+        try await store.saveEpisode(three, makeActive: true)
+
+        // Archiving what's in the player moves on to a podcast that isn't archived.
+        store.archive(id: two.id)
+        store.archive(id: three.id)
+        store.archive(id: three.id)
+        precondition(store.archivedIDs == [three.id, two.id], "The Backlog must list each podcast once, newest first.")
+        precondition(store.episode.id == one.id, "The player must move to a podcast that isn't archived.")
+        precondition(store.savedEpisodes.count == 3, "Archiving must not delete anything.")
+        store.deleteSavedEpisode(id: one.id)
+        precondition(store.episode.audioURL.isFileURL, "Deleting the last podcast on the home screen must not play an archived one.")
+
+        // New questions for an archived podcast don't bring it back.
+        try await store.saveEpisode(two)
+        let relaunched = await reopen()
+        precondition(relaunched.archivedIDs == [three.id, two.id], "The Backlog was lost on relaunch.")
+        precondition(relaunched.savedEpisodes.first { $0.id == three.id }?.transcript == "Words of three", "An archived podcast lost its contents.")
+
+        // Moving one back puts it first; playing one moves it back too.
+        relaunched.restore(id: two.id)
+        precondition(relaunched.savedEpisodes.first?.id == two.id && relaunched.archivedIDs == [three.id], "Moving a podcast back failed.")
+        precondition(relaunched.episode.audioURL.isFileURL, "Moving a podcast back must not change the player.")
+        precondition(relaunched.selectEpisode(id: three.id) && relaunched.archivedIDs.isEmpty, "A podcast in the player is still in the Backlog.")
+
+        // Deleting from the Backlog removes it for good.
+        relaunched.archive(id: two.id)
+        relaunched.deleteSavedEpisode(id: two.id)
+        precondition(relaunched.archivedIDs.isEmpty && relaunched.episode.id == three.id, "Deleting from the Backlog changed the player.")
+        try await relaunched.saveEpisode(three)
+        let final = await reopen()
+        precondition(final.archivedIDs.isEmpty && final.savedEpisodes.map(\.id) == [three.id], "The Backlog wasn't saved.")
     }
 }

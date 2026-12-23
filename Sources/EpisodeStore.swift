@@ -5,6 +5,10 @@ final class EpisodeStore: ObservableObject {
     @Published var episode: Episode
     @Published private(set) var savedEpisodes: [Episode]
     @Published private(set) var isLibraryLoaded = false
+    /// Podcasts set aside in the Backlog, most recently archived first. Kept apart from the
+    /// episodes, so saving new questions for one never brings it back by accident. The
+    /// episode in the player is never here.
+    @Published private(set) var archivedIDs: [UUID] = []
     @Published var saveError: String?
     private let saveCoordinator = EpisodeSaveCoordinator()
     private var saveRevision = 0
@@ -16,6 +20,8 @@ final class EpisodeStore: ObservableObject {
     private var currentLibraryURL: URL? {
         storageDirectory?.appendingPathComponent("episode-library.json") ?? Self.libraryStorageURL
     }
+
+    private var currentArchiveURL: URL? { Self.archiveURL(beside: currentStorageURL) }
 
     private let storageKey = "TheAgoraLA.Episode.Data"
     private static let retiredDemoID = UUID(uuidString: "A60DD4CF-8B21-4A03-9D36-E43EC6C351AE")!
@@ -39,6 +45,10 @@ final class EpisodeStore: ObservableObject {
         storageURL?.deletingLastPathComponent().appendingPathComponent("episode-library.json")
     }
 
+    private static func archiveURL(beside url: URL?) -> URL? {
+        url?.deletingLastPathComponent().appendingPathComponent("archived-episodes.json")
+    }
+
     init(storageDirectory: URL? = nil) {
         self.storageDirectory = storageDirectory
         let loadedEpisode: Episode
@@ -59,6 +69,10 @@ final class EpisodeStore: ObservableObject {
 
         if episode.id == Self.retiredDemoID {
             episode = MockEpisodeProvider.sample
+        }
+        if let url = currentArchiveURL, let data = try? Data(contentsOf: url),
+           let saved = try? JSONDecoder().decode([UUID].self, from: data) {
+            archivedIDs = saved.filter { $0 != episode.id }
         }
         syncActiveEpisodeIntoLibrary()
     }
@@ -359,12 +373,14 @@ final class EpisodeStore: ObservableObject {
             episode = savedEpisode
         }
         savedEpisodes = updatedLibrary
+        if makeActive { archivedIDs.removeAll { $0 == savedEpisode.id } }
         try await persistAndWait()
     }
 
     @discardableResult
     func selectEpisode(id: UUID) -> Bool {
         guard let selected = savedEpisodes.first(where: { $0.id == id }) else { return false }
+        restore(id: id)
         episode = selected
         persist()
         return true
@@ -375,10 +391,37 @@ final class EpisodeStore: ObservableObject {
     func deleteSavedEpisode(id: UUID) {
         savedEpisodes.removeAll { $0.id == id }
         deferredLibraryEpisodes.removeAll { $0.id == id }
-        if id == episode.id {
-            episode = savedEpisodes.first ?? MockEpisodeProvider.sample
+        archivedIDs.removeAll { $0 == id }
+        replaceActiveEpisode(ifItIs: id)
+        persistLibrary()
+    }
+
+    func isArchived(_ id: UUID) -> Bool { archivedIDs.contains(id) }
+
+    /// Moves a podcast to the Backlog with its questions, answers and position kept. An
+    /// episode still waiting for questions is archived by the ID it will be saved under.
+    func archive(id: UUID) {
+        guard !isArchived(id) else { return }
+        // The player's copy holds the newest edits, so it's saved before it's replaced.
+        syncActiveEpisodeIntoLibrary()
+        archivedIDs.insert(id, at: 0)
+        replaceActiveEpisode(ifItIs: id)
+        persistLibrary()
+    }
+
+    /// Brings a podcast back from the Backlog, at the top of the library where it's easy to find.
+    func restore(id: UUID) {
+        guard isArchived(id) else { return }
+        archivedIDs.removeAll { $0 == id }
+        if let index = savedEpisodes.firstIndex(where: { $0.id == id }) {
+            savedEpisodes.insert(savedEpisodes.remove(at: index), at: 0)
         }
         persistLibrary()
+    }
+
+    private func replaceActiveEpisode(ifItIs id: UUID) {
+        guard id == episode.id else { return }
+        episode = savedEpisodes.first { !isArchived($0.id) } ?? MockEpisodeProvider.sample
     }
 
     private func persist() {
@@ -437,7 +480,9 @@ final class EpisodeStore: ObservableObject {
             current: episode,
             library: isLibraryLoaded ? savedEpisodes : nil,
             deferred: deferredLibraryEpisodes,
+            archivedIDs: archivedIDs,
             currentURL: currentStorageURL,
+            archiveURL: currentArchiveURL,
             libraryURL: currentLibraryURL
         )
         saveCoordinator.submit(snapshot) { revision, result in
@@ -477,7 +522,9 @@ private struct EpisodeSaveSnapshot: Sendable {
     let current: Episode
     let library: [Episode]?
     let deferred: [Episode]
+    let archivedIDs: [UUID]
     let currentURL: URL?
+    let archiveURL: URL?
     let libraryURL: URL?
 
     func write() throws {
@@ -486,6 +533,9 @@ private struct EpisodeSaveSnapshot: Sendable {
         }
         try FileManager.default.createDirectory(at: currentURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(current).write(to: currentURL, options: .atomic)
+        if let archiveURL {
+            try JSONEncoder().encode(archivedIDs).write(to: archiveURL, options: .atomic)
+        }
         guard let libraryURL else {
             throw CloudAnalysisError.service("Library storage is unavailable.")
         }
