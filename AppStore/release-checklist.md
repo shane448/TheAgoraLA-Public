@@ -23,7 +23,7 @@ passed. See `release-audit-2026-10-08.md` for verified results and remaining gat
 - Create the app record and select the nonprofit organization team in Xcode.
 - Set price to Free and do not create in-app purchase products.
 - Complete the metadata, privacy questionnaire, age rating, content-rights questions, and review notes from this folder.
-- Upload polished iPhone and iPad screenshots with no transparency. The 1.0.3 screenshots show the old home screen, so 1.0.6 needs new ones.
+- Upload polished iPhone and iPad screenshots with no transparency. The 1.0.6 set is in `Screenshots-1.0.6`; App Store Connect requires the 6.3-inch iPhone and 13-inch iPad sizes.
 - Release automatically after approval, as with 1.0.5.
 - Provide the dedicated, prefunded and budget-capped OpenRouter review key and an authorized public review-episode URL in confidential review information. Neither belongs in GitHub.
 

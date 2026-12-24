@@ -25,7 +25,7 @@ Keywords (100 characters maximum):
 
 podcast,learning,quiz,transcript,listening,recall,education,audio,comprehension,AI
 
-Description (for 1.0.6; paste into App Store Connect):
+Description (as submitted in App Store Connect for 1.0.6 on December 24, 2026):
 
 The Agora LA helps you listen with purpose.
 
