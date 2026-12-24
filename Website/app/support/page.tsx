@@ -23,38 +23,46 @@ export default function SupportPage() {
         with a short description of what happened.
       </div>
 
-      <h2>Import an episode</h2>
+      <h2>Add a podcast</h2>
       <p>
-        Open Episode Setup and paste an episode or show link from Apple Podcasts,
-        Spotify, another major podcast app, a public RSS feed, or a direct HTTPS
-        audio link. Choose <strong>Import, Analyze &amp; Save</strong> to replace the
-        current episode and prepare everything in one step.
+        Tap <strong>Get Started</strong>, or <strong>Add</strong> next to My
+        Podcasts. Search for a show, choose a popular one, or paste a link from
+        Apple Podcasts, Spotify, another major podcast app, a public RSS feed,
+        or a direct HTTPS audio link. Check the episode, then choose{" "}
+        <strong>Add My Questions</strong>.
       </p>
       <p>
-        An Apple Podcasts episode link imports that episode when Apple includes
-        its episode identifier. A show link imports the newest playable episode
-        from the publisher&apos;s feed.
+        An Apple Podcasts episode link opens that episode when Apple includes
+        its episode identifier. A show opens on a recent episode, and{" "}
+        <strong>Change Episode</strong> lets you pick another.
       </p>
 
-      <h2>Create the transcript and questions</h2>
+      <h2>The transcript and questions</h2>
       <p>
-        Connect an AI provider account you control, choose automatic or manual
-        prompt count, then select <strong>Import, Analyze &amp; Save</strong>. Agora
-        prefers a complete publisher-provided transcript with audio timestamps.
-        When verified timing is unavailable,
-        accessible episode audio is transcribed in the secure cloud job using
-        your authorized provider.
+        Agora prefers a complete publisher-provided transcript with audio
+        timestamps. When verified timing is unavailable, accessible episode
+        audio is transcribed with your free credits or your own AI provider.
+        Keep the app open while questions are added.
       </p>
       <p>
-        The complete transcript is analyzed before questions are selected. Open
-        <strong> View Full Transcript</strong> from the episode screen whenever
-        a transcript is available.
+        The complete transcript is analyzed before questions are selected. To
+        read it, open <strong>Edit Questions</strong>, then Episode Details, and
+        choose <strong>Read Full Transcript</strong>.
+      </p>
+
+      <h2>Save a podcast for later</h2>
+      <p>
+        Swipe left on a podcast in My Podcasts and tap <strong>Archive</strong>.
+        It moves to your Backlog with its questions, answers and place saved.
+        Open the Backlog from the yellow button at the top of the home screen,
+        and tap a podcast to play it and move it back.
       </p>
 
       <h2>AI access and provider costs</h2>
       <p>
-        The Agora is free and does not sell credits. Open <strong>AI Setup</strong>
-        and follow the three guided steps:
+        The Agora is free and does not sell credits. New listeners start with
+        free AI credits from The Agora. When those are used up, open{" "}
+        <strong>AI Setup</strong> and follow the guided steps:
       </p>
       <ol>
         <li>Read the AI-sharing explanation and enable <strong>Allow AI processing</strong>.</li>
@@ -103,7 +111,7 @@ export default function SupportPage() {
       <h2>Before contacting support</h2>
       <ul>
         <li>Confirm the podcast page and episode audio are publicly accessible.</li>
-        <li>You may leave Agora after it confirms that cloud analysis is running; reopen Episode Setup later to collect the result.</li>
+        <li>Keep the app open while questions are being added.</li>
         <li>Try the same episode again after a temporary provider or network error.</li>
         <li>
           Include the podcast URL, device model, iOS version, and exact error

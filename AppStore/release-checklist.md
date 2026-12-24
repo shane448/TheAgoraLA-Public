@@ -1,4 +1,4 @@
-# Release Checklist - 1.0.2 (5)
+# Release Checklist - 1.0.6 (9)
 
 This is a submission checklist, not a declaration that all manual checks have
 passed. See `release-audit-2026-10-08.md` for verified results and remaining gates.
@@ -23,8 +23,8 @@ passed. See `release-audit-2026-10-08.md` for verified results and remaining gat
 - Create the app record and select the nonprofit organization team in Xcode.
 - Set price to Free and do not create in-app purchase products.
 - Complete the metadata, privacy questionnaire, age rating, content-rights questions, and review notes from this folder.
-- Upload polished iPhone and iPad screenshots with no transparency.
-- Use manual release for version 1.0.2 (5).
+- Upload polished iPhone and iPad screenshots with no transparency. The 1.0.3 screenshots show the old home screen, so 1.0.6 needs new ones.
+- Release automatically after approval, as with 1.0.5.
 - Provide the dedicated, prefunded and budget-capped OpenRouter review key and an authorized public review-episode URL in confidential review information. Neither belongs in GitHub.
 
 ## Production Verification
