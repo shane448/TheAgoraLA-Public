@@ -1,0 +1,6 @@
+tests exit 0
+	 Executed 5 tests, with 0 failures (0 unexpected) in 6.813 (6.856) seconds
+	 Executed 27 tests, with 0 failures (0 unexpected) in 111.733 (111.799) seconds
+	 Executed 32 tests, with 0 failures (0 unexpected) in 118.546 (118.659) seconds
+	 Executed 32 tests, with 0 failures (0 unexpected) in 118.546 (118.660) seconds
+** TEST SUCCEEDED **

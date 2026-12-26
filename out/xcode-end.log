@@ -1,0 +1,40 @@
+2026-12-26 21:35:12.807057+0000 TheAgoraLA[4223:25519] [VoiceDBClient] Error fetching locales: DecodingError.keyNotFound: Key 'codingKey: CodingKeys(stringValue: "primary", intValue: nil)' not found in keyed decoding container. Debug description: Missing key. Using fallback locales.
+Test Case '-[PlaybackFlowTests.PlaybackFlowTests testWrittenFeedbackWaitsForContinueAtEveryDetailLevel]' passed (14.489 seconds).
+Test Suite 'PlaybackFlowTests' passed at 2026-12-26 21:35:17.540.
+	 Executed 27 tests, with 0 failures (0 unexpected) in 111.733 (111.799) seconds
+Test Suite 'PlaybackFlowTests.xctest' passed at 2026-12-26 21:35:17.543.
+	 Executed 32 tests, with 0 failures (0 unexpected) in 118.546 (118.659) seconds
+Test Suite 'All tests' passed at 2026-12-26 21:35:17.544.
+	 Executed 32 tests, with 0 failures (0 unexpected) in 118.546 (118.660) seconds
+2026-12-26 21:35:17.546300+0000 TheAgoraLA[4223:29249] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.620417+0000 TheAgoraLA[4223:29373] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:35:17.620904+0000 TheAgoraLA[4223:25613] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.621121+0000 TheAgoraLA[4223:29372] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:35:17.627536+0000 TheAgoraLA[4223:26166] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.627597+0000 TheAgoraLA[4223:29373] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:35:17.628524+0000 TheAgoraLA[4223:26166] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.660944+0000 TheAgoraLA[4223:29248] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.660985+0000 TheAgoraLA[4223:26165] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.661429+0000 TheAgoraLA[4223:29373] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:35:17.662434+0000 TheAgoraLA[4223:29373] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:35:17.684519+0000 TheAgoraLA[4223:26449] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:35:17.682987+0000 TheAgoraLA[4223:29370] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.684393+0000 TheAgoraLA[4223:29248] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.684612+0000 TheAgoraLA[4223:26165] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.827641+0000 TheAgoraLA[4223:29373] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:35:17.829208+0000 TheAgoraLA[4223:29373] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:35:17.833982+0000 TheAgoraLA[4223:25613] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.835014+0000 TheAgoraLA[4223:25613] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:17.850148+0000 TheAgoraLA[4223:26449] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:35:17.850192+0000 TheAgoraLA[4223:29370] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:35:18.071029+0000 TheAgoraLA[4223:26449] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:35:30.499 xcodebuild[1949:9208] [MT] IDETestOperationsObserverDebug: 309.152 elapsed -- Testing started completed.
+2026-12-26 21:35:30.501 xcodebuild[1949:9208] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 21:35:30.501 xcodebuild[1949:9208] [MT] IDETestOperationsObserverDebug: 309.152 sec, +309.152 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Logs/Test/Test-TheAgoraLA-2026.12.26_21-29-40-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
