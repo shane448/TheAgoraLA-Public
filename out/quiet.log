@@ -1,0 +1,17 @@
+Running on iPhone 17 - iOS 26.5 - 2842ADE0-EA39-4B18-B79F-3874B9EB5ECE
+ > Flow quiet
+Launch app "com.theagora.la"... COMPLETED
+Assert that ".*ew [Vv]ersion.*" is visible... COMPLETED
+Take screenshot out/1-app... COMPLETED
+Press Home key... COMPLETED
+Swipe from (20%, 1%) to (20%, 85%) in 600 ms... COMPLETED
+Take screenshot out/2-center... COMPLETED
+Swipe from (50%, 88%) to (50%, 30%) in 500 ms... COMPLETED
+Take screenshot out/3-center-scrolled... COMPLETED
+Assert that ".*A new version of Agora Pod is ready.*" is visible... COMPLETED
+Swiping in RIGHT direction on ".*A new version of Agora Pod is ready.*"... COMPLETED
+Take screenshot out/4-swiped... COMPLETED
+Tap on (Optional) "Open"... COMPLETED
+Take screenshot out/5-opened... COMPLETED
+Assert that ".*Podcasts that ask.*" is visible... COMPLETED
+Take screenshot out/6-in-the-app... COMPLETED

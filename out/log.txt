@@ -1,0 +1,2 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-26 22:23:47.756 E  TheAgoraLA[8967:8005] [com.apple.launchservices:default] Failed to open URL itms-apps://apps.apple.com/app/id0: Error Domain=LSApplicationWorkspaceErrorDomain Code=115 "(null)" UserInfo={_LSFile=LSDOpenService.mm, _LSLine=282, _LSFunction=-[_LSDOpenClient openURL:fileHandl
