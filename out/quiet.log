@@ -1,0 +1,32 @@
+Running on iPhone 17 - iOS 26.5 - 2842ADE0-EA39-4B18-B79F-3874B9EB5ECE
+ > Flow quiet
+Launch app "com.theagora.la"... COMPLETED
+Assert that ".*ew [Vv]ersion.*" is visible... COMPLETED
+Take screenshot out/1-app... COMPLETED
+Press Home key... COMPLETED
+Wait for animation to end within 6000 ms... COMPLETED
+Swipe from (20%, 1%) to (20%, 85%) in 600 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot out/2-center... COMPLETED
+Swipe from (50%, 88%) to (50%, 30%) in 500 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot out/3-center-scrolled... COMPLETED
+Assert that ".*A new version of Agora Pod is ready.*" is visible... COMPLETED
+Tap on ".*A new version of Agora Pod is ready.*"... COMPLETED
+Wait for animation to end within 8000 ms... COMPLETED
+Take screenshot out/4-after-tap... COMPLETED
+Assert that ".*ew [Vv]ersion .*eady" is visible... COMPLETED
+Assert that "Notification Center" is not visible... FAILED
+
+Assertion is false: "Notification Center" is not visible
+
+Assertion '"Notification Center" is not visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/.maestro/tests/2026-12-26_213742

@@ -1,0 +1,40 @@
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Info.plist --temp-dir-path /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/ssu --bundle-id com.theagora.la --product-path /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app --extracted-metadata-path /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Metadata.appintents --metadata-file-list /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA.DependencyMetadataFileList --source-file /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Info.plist --archive-ssu-assets
+2026-12-26 21:34:37.967 appintentsnltrainingprocessor[2161:9700] Parsing options for appintentsnltrainingprocessor
+2026-12-26 21:34:37.969 appintentsnltrainingprocessor[2161:9700] Starting AppIntents SSU YAML Generation
+2026-12-26 21:34:37.975 appintentsnltrainingprocessor[2161:9700] No AppShortcuts found - Skipping.
+
+CodeSign /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib
+
+CodeSign /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/__preview.dylib (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/__preview.dylib
+
+CodeSign /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
+
+RegisterExecutionPolicyException /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-RegisterExecutionPolicyException /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
+
+Validate /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-validationUtility /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /usr/bin/touch -c /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
+
+** BUILD SUCCEEDED **
+
