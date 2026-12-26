@@ -5,64 +5,23 @@ on:
 permissions:
   contents: write
 jobs:
-  tests-new:
-    runs-on: macos-26
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Unit tests
-        run: |
-          set +e; mkdir -p out
-          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[x for r in sorted(d,reverse=True) if 'iOS' in r for x in d[r] if x['name']=='iPhone 17'];print(c[0]['udid'])")
-          echo "SIM=$SIM" >> "$GITHUB_ENV"
-          perl -e 'alarm 1080; exec @ARGV' xcodebuild -project TheAgoraLAPod.xcodeproj -scheme TheAgoraLA -configuration Debug -sdk iphonesimulator -destination "id=$SIM" -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= -parallel-testing-enabled NO test > out/xcode.log 2>&1; echo "tests exit $?" | tee out/tests.txt
-          grep -E "^Test Case .*(failed|passed)" out/xcode.log | sed -E "s/ \(.*//" | sort > out/cases.txt
-          grep -E "error: |Executed .* tests|TEST (SUCC|FAIL)" out/xcode.log | tail -40 | tee -a out/tests.txt; true
-      - name: Save what happened
-        if: always()
-        run: |
-          mkdir -p out; [ -f out/xcode.log ] && { tail -40 out/xcode.log > out/xcode-end.log; rm -f out/xcode.log; }
-          mkdir -p /tmp/r && cp -R out /tmp/r/ && cd /tmp/r && git init -q . && git add -f out
-          git -c user.name=sim -c user.email=sim@users.noreply.github.com commit -qm "Results"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/claude/app-update-results-tests-new
-  tests-main:
-    runs-on: macos-26
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Unit tests
-        run: |
-          set +e; mkdir -p out
-          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[x for r in sorted(d,reverse=True) if 'iOS' in r for x in d[r] if x['name']=='iPhone 17'];print(c[0]['udid'])")
-          echo "SIM=$SIM" >> "$GITHUB_ENV"
-          perl -e 'alarm 1080; exec @ARGV' xcodebuild -project TheAgoraLAPod.xcodeproj -scheme TheAgoraLA -configuration Debug -sdk iphonesimulator -destination "id=$SIM" -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= -parallel-testing-enabled NO test > out/xcode.log 2>&1; echo "tests exit $?" | tee out/tests.txt
-          grep -E "^Test Case .*(failed|passed)" out/xcode.log | sed -E "s/ \(.*//" | sort > out/cases.txt
-          grep -E "error: |Executed .* tests|TEST (SUCC|FAIL)" out/xcode.log | tail -40 | tee -a out/tests.txt; true
-      - name: Save what happened
-        if: always()
-        run: |
-          mkdir -p out; [ -f out/xcode.log ] && { tail -40 out/xcode.log > out/xcode-end.log; rm -f out/xcode.log; }
-          mkdir -p /tmp/r && cp -R out /tmp/r/ && cd /tmp/r && git init -q . && git add -f out
-          git -c user.name=sim -c user.email=sim@users.noreply.github.com commit -qm "Results"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/claude/app-update-results-tests-main
   sim:
     runs-on: macos-26
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [before, after]
     steps:
       - uses: actions/checkout@v4
       - name: Build the app and start the simulator
         run: |
-          mkdir -p out
+          mkdir -p out; cp sim/variants/${{ matrix.variant }}.swift Sources/AppUpdates.swift
           SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[x for r in sorted(d,reverse=True) if 'iOS' in r for x in d[r] if x['name']=='iPhone 17'];print(c[0]['udid'])")
           echo "SIM=$SIM" >> "$GITHUB_ENV"
           (mkdir -p ~/.maestro && cd ~/.maestro && curl -fsSL -o m.zip https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip && unzip -q m.zip) > out/maestro.log 2>&1 &
           xcodebuild -project TheAgoraLAPod.xcodeproj -scheme TheAgoraLA -configuration Debug -sdk iphonesimulator -destination "id=$SIM" -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build > out/xcode.log 2>&1
+          grep -E '(error|warning): ' out/xcode.log | grep AppUpdate | sort -u | tee out/problems.txt || true
           wait
           xcrun simctl boot "$SIM"; perl -e 'alarm 400; exec @ARGV' xcrun simctl bootstatus "$SIM" -b
           xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
@@ -76,4 +35,4 @@ jobs:
           mkdir -p out; [ -f out/xcode.log ] && { tail -40 out/xcode.log > out/xcode-end.log; rm -f out/xcode.log; }
           mkdir -p /tmp/r && cp -R out /tmp/r/ && cd /tmp/r && git init -q . && git add -f out
           git -c user.name=sim -c user.email=sim@users.noreply.github.com commit -qm "Results"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/claude/app-update-results-sim
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/claude/app-update-results-${{ matrix.variant }}

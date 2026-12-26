@@ -17,9 +17,9 @@ flow quiet "- launchApp
 - extendedWaitUntil: {visible: '.*A new version of $NAME is ready.*', timeout: 15000}
 - tapOn: '.*A new version of $NAME is ready.*'
 - waitForAnimationToEnd: {timeout: 8000}
-- takeScreenshot: out/4-after-tap
-- extendedWaitUntil: {visible: '.*ew [Vv]ersion .*eady', timeout: 20000}
-- assertNotVisible: 'Notification Center'
-- takeScreenshot: out/5-app-again"
-xcrun simctl spawn "$SIM" log show --last 6m --style compact --predicate 'eventMessage CONTAINS "itms-apps" OR eventMessage CONTAINS "app-update"' 2>/dev/null | cut -c1-260 | tail -25 > "$OUT/log.txt"
-cat "$OUT/log.txt"; true
+- takeScreenshot: out/4-after-tap"
+xcrun simctl spawn "$SIM" launchctl list | grep "$APP" | tee "$OUT/running.txt"; xcrun simctl io "$SIM" screenshot "$OUT/5-end.png"
+sleep 5; for f in $(find ~/Library/Logs/DiagnosticReports -name '*.ips' -mmin -15 2>/dev/null); do cp "$f" "$OUT/"; done
+xcrun simctl spawn "$SIM" log show --last 5m --style compact --predicate 'process == "TheAgoraLA" AND (eventMessage CONTAINS "main thread" OR eventMessage CONTAINS "itms" OR eventMessage CONTAINS "assert" OR eventMessage CONTAINS "exception" OR eventMessage CONTAINS "openURL" OR eventMessage CONTAINS "didReceiveNotificationResponse")' 2>/dev/null | cut -c1-300 | tail -30 > "$OUT/log.txt"
+find ~/.maestro/tests -name '*.png' -exec cp {} "$OUT/" \;
+ls "$OUT"; cat "$OUT/log.txt"; true
