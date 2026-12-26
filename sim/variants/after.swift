@@ -161,7 +161,7 @@ extension AppUpdates: UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions { [.banner, .list] }
 
-    /// Not the `async` version: that one answers iOS from a background thread, and iOS closes the app for it.
+    /// Not the `async` version, which answers iOS from a background thread. iOS expects this answer on the main one.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
