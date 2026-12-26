@@ -56,6 +56,10 @@ The Backlog holds podcasts the listener set aside. Swiping left on a podcast off
 
 The earlier multi-link screen (`PodcastBacklogView`) and the import half of `PromptEditorView` (`showsImport`) are no longer reachable. Don't add to them.
 
+### New versions
+
+`AppUpdates` (`Sources/AppUpdates.swift`) looks up the app on the App Store at most every six hours: when it opens, and when iOS wakes it in the background. A newer version shows a card on the home screen and sends one notification, which opens the App Store. The rules are in `AppUpdateCheck`, tested by `Scripts/test-app-update.sh`. Notifications start as quiet ones that need no permission question; the switch in Settings asks for ordinary ones. To try it, launch a debug build with `-AppUpdateTest 99.0`. The same two files are in The Agora LA's other iPhone apps, so change them together.
+
 ## Verification
 
 Run backend checks:

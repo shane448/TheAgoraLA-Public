@@ -489,6 +489,7 @@ struct PlaybackSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @EnvironmentObject private var aiAccount: AIAccountStore
+    @EnvironmentObject private var updates: AppUpdates
     @State private var showAIAccount = false
 
     var body: some View {
@@ -501,6 +502,7 @@ struct PlaybackSettingsView: View {
                         aiAccountSettings
                         interactiveSettings
                         handsFreeSettings
+                        updateSettings
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 20)
@@ -543,6 +545,41 @@ struct PlaybackSettingsView: View {
         .sheet(isPresented: $showAIAccount) {
             AIAccountView()
                 .environmentObject(aiAccount)
+        }
+    }
+
+    private var updateSettings: some View {
+        AgoraCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("App Updates")
+                    .font(AgoraTheme.cardTitleFont)
+                    .foregroundStyle(AgoraTheme.ink)
+
+                Text("Get a notification when a new version is on the App Store.")
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+
+                Toggle(
+                    "Notify Me About New Versions",
+                    isOn: Binding(
+                        get: { updates.sendsNotifications },
+                        set: { isOn in Task { await updates.setWantsNotifications(isOn) } }
+                    )
+                )
+                .font(AgoraTheme.bodyFont)
+                .foregroundStyle(AgoraTheme.ink)
+                .toggleStyle(SwitchToggleStyle(tint: AgoraTheme.accentText))
+
+                if updates.permission == .denied {
+                    Button("Allow Notifications in Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                    .font(AgoraTheme.buttonFont)
+                    .foregroundStyle(AgoraTheme.accentText)
+                    .agoraMinimumTapTarget()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

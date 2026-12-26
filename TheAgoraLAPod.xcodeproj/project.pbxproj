@@ -42,6 +42,8 @@
 		D40100000000000000000099 /* PodcastSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40100000000000000000098 /* PodcastSearchView.swift */; };
 		D50100000000000000000001 /* EasySetupPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = D50100000000000000000011 /* EasySetupPlanner.swift */; };
 		D50100000000000000000002 /* EasySetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D50100000000000000000012 /* EasySetupView.swift */; };
+		D60100000000000000000001 /* AppUpdateCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = D60100000000000000000011 /* AppUpdateCheck.swift */; };
+		D60100000000000000000002 /* AppUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = D60100000000000000000012 /* AppUpdates.swift */; };
 		D50100000000000000000003 /* EasyHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D50100000000000000000013 /* EasyHomeView.swift */; };
 		F07C4CB318F74C69AC4B7489 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F429C6E820141EDA4E468C5 /* PlayerView.swift */; };
 		FCFB3669C58C4B8DA0491E01 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AAB59ADF251F446BADC09262 /* Assets.xcassets */; };
@@ -90,6 +92,8 @@
 		D40100000000000000000098 /* PodcastSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastSearchView.swift; sourceTree = "<group>"; };
 		D50100000000000000000011 /* EasySetupPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasySetupPlanner.swift; sourceTree = "<group>"; };
 		D50100000000000000000012 /* EasySetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasySetupView.swift; sourceTree = "<group>"; };
+		D60100000000000000000011 /* AppUpdateCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdateCheck.swift; sourceTree = "<group>"; };
+		D60100000000000000000012 /* AppUpdates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdates.swift; sourceTree = "<group>"; };
 		D50100000000000000000013 /* EasyHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyHomeView.swift; sourceTree = "<group>"; };
 		DCBF56C40C904E97AB0BACF0 /* PlayerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerViewModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -168,6 +172,8 @@
 				D50100000000000000000011 /* EasySetupPlanner.swift */,
 				D50100000000000000000012 /* EasySetupView.swift */,
 				D50100000000000000000013 /* EasyHomeView.swift */,
+				D60100000000000000000012 /* AppUpdates.swift */,
+				D60100000000000000000011 /* AppUpdateCheck.swift */,
 				B102C0017A1E4A8B9C0D1E05 /* PodcastImportService.swift */,
 				B102C0017A1E4A8B9C0D1E01 /* PointsProgressView.swift */,
 				8C7D58B0A4C04D7F9BDB641B /* PromptEditorView.swift */,
@@ -290,6 +296,8 @@
 				D50100000000000000000001 /* EasySetupPlanner.swift in Sources */,
 				D50100000000000000000002 /* EasySetupView.swift in Sources */,
 				D50100000000000000000003 /* EasyHomeView.swift in Sources */,
+				D60100000000000000000002 /* AppUpdates.swift in Sources */,
+				D60100000000000000000001 /* AppUpdateCheck.swift in Sources */,
 				B102C0017A1E4A8B9C0D1E06 /* PodcastImportService.swift in Sources */,
 				B102C0017A1E4A8B9C0D1E02 /* PointsProgressView.swift in Sources */,
 				54B5F3652F3877570080EA3F /* PlayerDurationCache.swift in Sources */,

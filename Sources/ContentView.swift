@@ -5,6 +5,8 @@ struct ContentView: View {
     @EnvironmentObject private var pointsStore: PointsStore
     @EnvironmentObject private var episodeStore: EpisodeStore
     @EnvironmentObject private var aiAccount: AIAccountStore
+    @EnvironmentObject private var updates: AppUpdates
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showEditor = false
     @State private var showAIAccount = false
     @State private var showPlaybackSettings = false
@@ -26,6 +28,11 @@ struct ContentView: View {
                         VStack(spacing: 18) {
                             header
                                 .id("homeTop")
+
+                            // Never in the way of a question.
+                            if let release = updates.offered, !viewModel.showPrompt {
+                                AppUpdateCard(release: release)
+                            }
 
                             home
 
@@ -83,6 +90,7 @@ struct ContentView: View {
             .sheet(isPresented: $showPlaybackSettings) {
                 PlaybackSettingsView(viewModel: viewModel)
                     .environmentObject(aiAccount)
+                    .environmentObject(updates)
             }
             .sheet(isPresented: $showBacklog) {
                 EasyBacklogView(episodeStore: episodeStore, onListen: listen, onDelete: delete)
@@ -130,6 +138,18 @@ struct ContentView: View {
             }
             .task {
                 await aiAccount.refreshConnectionStatus()
+            }
+            .task(id: scenePhase) {
+                switch scenePhase {
+                case .active:
+                    await updates.appBecameActive(quietly: true)
+                case .background:
+                    updates.scheduleBackgroundCheck()
+                    #if DEBUG
+                    updates.testNotification()
+                    #endif
+                default: break
+                }
             }
         }
         .tint(AgoraTheme.accentText)
@@ -276,6 +296,39 @@ struct ContentView: View {
         .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
     }
 
+    private struct AppUpdateCard: View {
+        let release: AppRelease
+        @EnvironmentObject private var updates: AppUpdates
+
+        var body: some View {
+            AgoraCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Image(systemName: "arrow.down.app.fill")
+                            .foregroundStyle(AgoraTheme.accentText)
+                            .accessibilityHidden(true)
+                        Text("A New Version Is Ready")
+                            .font(AgoraTheme.cardTitleFont)
+                            .foregroundStyle(AgoraTheme.ink)
+                    }
+                    Text("Version \(release.version) of \(AppUpdates.appName) is on the App Store.")
+                        .font(AgoraTheme.bodyFont)
+                        .foregroundStyle(AgoraTheme.inkMuted)
+                    HStack(spacing: 18) {
+                        Button("Update") { updates.openAppStore() }
+                            .buttonStyle(AgoraPillButtonStyle())
+                        Button("Not Now") { updates.notNow() }
+                            .font(AgoraTheme.buttonFont)
+                            .foregroundStyle(AgoraTheme.accentText)
+                            .agoraMinimumTapTarget()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
     private var freeCreditsUsedCard: some View {
         AgoraCard {
             VStack(alignment: .leading, spacing: 10) {
@@ -371,5 +424,6 @@ struct ContentView: View {
         .environmentObject(PointsStore())
         .environmentObject(EpisodeStore())
         .environmentObject(AIAccountStore())
+        .environmentObject(AppUpdates.shared)
 }
 #endif
