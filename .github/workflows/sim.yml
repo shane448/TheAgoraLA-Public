@@ -4,9 +4,6 @@ on:
     branches: [claude/app-update-check-sim]
 permissions:
   contents: write
-concurrency:
-  group: sim
-  cancel-in-progress: true
 jobs:
   checks:
     runs-on: macos-26
