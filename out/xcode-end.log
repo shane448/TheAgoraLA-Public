@@ -1,0 +1,40 @@
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-RegisterExecutionPolicyException /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest
+
+Touch /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /usr/bin/touch -c /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest
+
+CodeSign /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib
+
+CodeSign /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/__preview.dylib (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/__preview.dylib
+
+CodeSign /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
+
+RegisterExecutionPolicyException /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-RegisterExecutionPolicyException /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
+
+Validate /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-validationUtility /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /usr/bin/touch -c /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
+

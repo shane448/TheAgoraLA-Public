@@ -1,0 +1,1 @@
+PASS: no assumed consent; cancellation preserves privacy; approval persists and proceeds directly to analysis; new listeners start free credits only after permission; disconnected users route to setup; existing consent is reused; revocation blocks analysis; disclosure identifies data and recipients.

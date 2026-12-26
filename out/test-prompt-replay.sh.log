@@ -1,0 +1,1 @@
+PASS: replay clears answers and encountered prompts; persisted reset survives reload; legacy points migrate; repeated resets preserve points; no duplicate awards.

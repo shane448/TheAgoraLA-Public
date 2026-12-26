@@ -1,0 +1,892 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild -project TheAgoraLAPod.xcodeproj -scheme TheAgoraLA -configuration Debug -destination "platform=iOS Simulator,name=iPhone 17 Pro" CODE_SIGNING_ALLOWED=NO test
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (2 targets)
+    Target 'PlaybackFlowTests' in project 'TheAgoraLAPod'
+        ➜ Explicit dependency on target 'TheAgoraLA' in project 'TheAgoraLAPod'
+    Target 'TheAgoraLA' in project 'TheAgoraLAPod' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+Build description signature: f97394cebf6a7b2e90332208f074c9cf
+Build description path: /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/XCBuildData/f97394cebf6a7b2e90332208f074c9cf.xcbuilddata
+ClangStatCache /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLAPod.xcodeproj
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -o /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLAPod.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLAPod.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLAPod-89dd52b4f6c4930970925e8c39ca64b1-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLAPod.xcodeproj
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLAPod-89dd52b4f6c4930970925e8c39ca64b1-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLAPod.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLAPod.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLAPod.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLAPod.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/empty-PlaybackFlowTests.plist (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/empty-PlaybackFlowTests.plist
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests.hmap (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA.hmap (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA.DependencyStaticMetadataFileList (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA.DependencyMetadataFileList (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-project-headers.hmap (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-own-target-headers.hmap (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-generated-files.hmap (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-all-target-headers.hmap (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-all-non-framework-target-headers.hmap (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-DebugDylibPath-normal-arm64.txt (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-DebugDylibPath-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-DebugDylibInstallName-normal-arm64.txt (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-DebugDylibInstallName-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA_const_extract_protocols.json (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.SwiftFileList (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.SwiftConstValuesFileList (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.LinkFileList (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-OutputFileMap.json (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests.DependencyStaticMetadataFileList (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests.DependencyMetadataFileList (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-project-headers.hmap (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-own-target-headers.hmap (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-generated-files.hmap (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-all-target-headers.hmap (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-all-non-framework-target-headers.hmap (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests_const_extract_protocols.json (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.SwiftFileList (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.SwiftConstValuesFileList (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.LinkFileList (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-OutputFileMap.json (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-OutputFileMap.json
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest
+
+Ld /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/__preview.dylib normal (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -F/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -install_name @rpath/TheAgoraLA.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA_dependency_info.dat -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/__preview.dylib
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_output/unthinned (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_output/unthinned
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_output/thinned (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_output/thinned
+
+GenerateAssetSymbols /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/Assets.xcassets (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/Assets.xcassets --compile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_generated_info.plist --app-icon AppIcon --accent-color AccentColor --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --target-device ipad --minimum-deployment-target 16.0 --platform iphonesimulator --bundle-identifier com.theagora.la --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CpResource /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PrivacyInfo.xcprivacy /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/PrivacyInfo.xcprivacy (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/PrivacyInfo.xcprivacy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks/libXCTestSwiftSupport.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks/libXCTestBundleInject.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestBundleInject.dylib (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestBundleInject.dylib /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestBundleInject.dylib (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks/XCUnit.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework/XCUnit (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks/XCUIAutomation.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework/XCUIAutomation (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks/XCTestSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework/XCTestSupport (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks/XCTestCore.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework/XCTestCore (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks/XCTest.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework/XCTest (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks/XCTAutomationSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework/XCTAutomationSupport (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks/Testing.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework/Testing (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+CompileAssetCatalogVariant thinned /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/Assets.xcassets (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/Assets.xcassets --compile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --accent-color AccentColor --compress-pngs --enable-on-demand-resources YES --filter-for-thinning-device-configuration iPhone18,1 --filter-for-device-os-version 26.5 --development-region en --target-device iphone --target-device ipad --minimum-deployment-target 16.0 --platform iphonesimulator
+/* com.apple.actool.document.notices */
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/Assets.xcassets:./AppIcon.appiconset/[][ipad][76x76][][][1x][][][][]: notice: 76x76@1x app icons only apply to iPad apps targeting releases of iOS prior to 10.0.
+/* com.apple.actool.compilation-results */
+/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_output/thinned/Assets.car
+
+
+SwiftDriver TheAgoraLA normal arm64 com.apple.xcode.tools.swift.compiler (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name TheAgoraLA -Onone @/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.SwiftFileList -DDEBUG -enable-upcoming-feature StrictConcurrency -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -F /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-Swift.h -working-directory /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_AvailabilityInternal-6DZPBQ1GDR5VQVTX2KC3CFZKH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/SwiftShims-25GF3K3ZWSIY4T115Z2UEBZRL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_stddef-DWO58UINTQGF5NN6EL74ARD99.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_float-DRI87QHPGHDIV0UGRIVM1OVSM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/DeveloperToolsSupport-61KBSG06XH7JULTKC4JJAZYGU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_stdarg-20TTVJBLLUY68CTJF1YJ48AZH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/ptrcheck-WAV18TPZUVHKV3LXIRAFLYN7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_SwiftConcurrencyShims-4KKVRAVQYQHYK78482W4R7Y0E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_stdbool-BXY040X58V8IZOC6WDNJXHXCV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/ptrauth-99KW7CKVZXSQOHY38O3KXSSTT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_DarwinFoundation1-ANGWZ3QPJMCIIRYDIFF6F0A2Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_limits-AV62CHGU5T6PIMK4ZV6R4N1WH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_DarwinFoundation2-30EAKIEMLPFIAZ2LNB2G4ILWF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_stdint-A50XLKTB75Q7HJSX20NLCDUCC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_tgmath-BJVZJINKJNFRZCMY9V2E2E98U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/sys_types-3WFJB1QNQT9HFLHJI0FG7PKCY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_stdatomic-8PHN86WU604AYPILVOIQTNR65.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_DarwinFoundation3-6DD217POB8BARVOV9UQ89H754.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_intrinsics-4KGL842L7V5UUL5DB22ZU9HDA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_inttypes-73EZH83H58MM24JFLUTCF3XBR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Darwin-APF3C2ZN9FXR10PA1SRA3PO98.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/simd-8GVFQ6R6BWGAURRZG38Y8OE1A.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/MachO-EJV0RP6V75PXZFNOFMV7VU8RV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/ObjectiveC-B802B6QK4BJJ63CGILBWI02OB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/os_object-AF02TD8G4ZEZ3GXQY1PH0FSNT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/os_workgroup-73NYE0NKG4RHX1UTM23RBIAWC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Spatial-C7MHDB01YPJTHLBLLIQ7CMENC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Dispatch-3KN2919J4WK06BTC8UFCB42FN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreFoundation-8O1NNKID9BZPZI1HHDYA9QSN8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/XPC-55NK3COZI48F3N2K2V8KFWCC1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/dnssd-ADI1EP21JY0T7XPB85BID4OJU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CFNetwork-2GF6GF914KIFQ38MZKXVA3J7I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreAudioTypes-637BIT0GWSGA5EQD0W66BA81T.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/os-7HEU2P5Q9W31LMJ19ZXYYVXSS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreAudio-21VVU26L7MM8334C04KNQCELT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreGraphics-BLKTZREZS9TJL5Y3Y0V3MUFRO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Security-95EHSFZOAPJ358UFK25YA3AQD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Foundation-1PTEE9RGH68MBUWZNWKWC193Z.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/ImageIO-1E2X9DD074CC95S3HN9D1IL5U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreText-4EBQHS853T98K6ZTQTFX16U9I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Accessibility-6RYZQOEO1N4UXHKDPKMT1D45A.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/BackgroundTasks-8ZVMP0YEDFF3SYLZWRTCJEIJ1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/UIUtilities-DXFEK0IECSX8PAMNU2S9G0GGX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Symbols-9GQ0YDSHLIVN04OWAYR6HDOHL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/IOSurface-97KA04QGQHV850AXUA05LMB58.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreData-8LDZC0X103VE8R8OBZTLG3OUC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreMIDI-DO256TCQTO4OD7EXH3H3V9VBB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Metal-CLJRFHE5G9CUUKBMXC13CSYDO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/UniformTypeIdentifiers-47LTBOG29G6NM2EM2NGT5R1T6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/AudioToolbox-43UCAROOY1DHH69S9URSWB6UU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Network-3QROYKFIEUE3JVAFUBCFX7VVQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/LocalAuthentication-DA3J9OLSV7OZG03PLFOVSPCLE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/FileProvider-EV22JPVA1HLL2AQ1VKDPT5ACG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/AVRouting-6IUHQK6PODQOASO1EGIMDPHDN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/OSLog-JELT6ZLAXSAQA917ROMIQAQD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreTransferable-ATYR50YZ8UXEMVZ0C414V2ATZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/DataDetection-6SYUEZOG1HRAXQ176ZCACSYXQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/OpenGLES-4NKEV3L6CLUARBBYKZS70K8V.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/UserNotifications-7P7MEL69A4HM1XOO31HBWLEPC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/DeviceCheck-BLBI5ZS3GT58MS1GMKNZXE8QN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreVideo-4QFECY7SPZQ1AQJAIUXCZ4GFZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreMedia-9A9WQWD5EUDNBD0KA7LUK5Q0L.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/QuartzCore-66AHQ13MM6PSTBWUZAIY7XCW9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreImage-2XOWYSEH6N8WXT2PHC5R1THSB.pcm
+
+LinkAssetCatalog /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/Assets.xcassets (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-linkAssetCatalog --thinned /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app --plist-output /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Assets.car (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+note: Emplaced /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/AppIcon60x60@2x.png (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+note: Emplaced /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/AppIcon76x76@2x~ipad.png (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/SwiftUICore-4XCD93VCTZTA0381JBAMF03NF.pcm
+
+ProcessInfoPlistFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Info.plist /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/Info.plist (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-infoPlistUtility /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/assetcatalog_generated_info.plist -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Info.plist
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/AVFAudio-11D48A21UKXFZU81UJP6AGPIJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/MediaToolbox-PHW0Q1QIN1GMSG4K87OJRC6C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/UIKit-CVDQ4ZFZ3C09E3QHZA1IQWWUB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/AVFoundation-DT2WVBDKOTGISK0E7JKWE62FS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Speech-7U2Y5IQSACEG7THSCPNCNCQWA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/MediaPlayer-CNB9J3YJ6GLIMHMLAV9PF4NX5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/AuthenticationServices-AH50H1KZ1S24JLPFDKQ4W19E8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/SwiftUI-21HO5GXGWMPI9BSAIULZAIM08.pcm
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ TheAgoraLA (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+EmitSwiftModule normal arm64 (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 Compiling\ PromptNarrator.swift,\ NaturalNarrationService.swift,\ AIAccountStore.swift,\ AIAccountView.swift,\ AIService.swift,\ AppLinks.swift,\ AgoraFreeCredits.swift,\ TranscriptFormats.swift,\ AIRequestSupport.swift,\ AudioPartEncoder.swift,\ AgoraComponents.swift,\ AgoraTheme.swift,\ AudioPlayerManager.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PromptNarrator.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/NaturalNarrationService.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AIAccountStore.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AIAccountView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AIService.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AppLinks.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AgoraFreeCredits.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/TranscriptFormats.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AIRequestSupport.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AudioPartEncoder.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AgoraComponents.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AgoraTheme.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AudioPlayerManager.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PromptNarrator.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/NaturalNarrationService.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AIAccountStore.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AIAccountView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AIService.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AppLinks.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AgoraFreeCredits.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/TranscriptFormats.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AIRequestSupport.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AudioPartEncoder.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AgoraComponents.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AgoraTheme.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AudioPlayerManager.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 Compiling\ ContentView.swift,\ CloudAnalysisClient.swift,\ EpisodeTranscriptView.swift,\ EpisodeStore.swift,\ InteractivePromptView.swift,\ MockEpisodeProvider.swift,\ OpenRouterClient.swift,\ Models.swift,\ PlayerView.swift,\ PlayerViewModel.swift,\ PointsStore.swift,\ PodcastBacklogView.swift,\ PodcastSearchView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/ContentView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/CloudAnalysisClient.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/EpisodeTranscriptView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/EpisodeStore.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/InteractivePromptView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/MockEpisodeProvider.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/OpenRouterClient.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/Models.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PlayerView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PlayerViewModel.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PointsStore.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PodcastBacklogView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PodcastSearchView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/ContentView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/CloudAnalysisClient.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/EpisodeTranscriptView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/EpisodeStore.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/InteractivePromptView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/MockEpisodeProvider.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/OpenRouterClient.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/Models.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PlayerView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PlayerViewModel.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PointsStore.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PodcastBacklogView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PodcastSearchView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 Compiling\ EasySetupPlanner.swift,\ EasySetupView.swift,\ EasyHomeView.swift,\ AppUpdates.swift,\ AppUpdateCheck.swift,\ PodcastImportService.swift,\ PointsProgressView.swift,\ PlayerDurationCache.swift,\ PromptEditorView.swift,\ NowPlayingManager.swift,\ SpeechRecognitionManager.swift,\ TheAgoraLAApp.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/EasySetupPlanner.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/EasySetupView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/EasyHomeView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AppUpdates.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AppUpdateCheck.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PodcastImportService.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PointsProgressView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PlayerDurationCache.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PromptEditorView.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/NowPlayingManager.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/SpeechRecognitionManager.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/TheAgoraLAApp.swift /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/EasySetupPlanner.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/EasySetupView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/EasyHomeView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AppUpdates.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/AppUpdateCheck.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PodcastImportService.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PointsProgressView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PlayerDurationCache.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/PromptEditorView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/TheAgoraLA/NowPlayingManager.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/SpeechRecognitionManager.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Sources/TheAgoraLAApp.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for TheAgoraLA (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+SwiftDriver\ Compilation\ Requirements TheAgoraLA normal arm64 com.apple.xcode.tools.swift.compiler (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name TheAgoraLA -Onone @/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.SwiftFileList -DDEBUG -enable-upcoming-feature StrictConcurrency -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -F /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-Swift.h -working-directory /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling PromptNarrator.swift, NaturalNarrationService.swift, AIAccountStore.swift, AIAccountView.swift, AIService.swift, AppLinks.swift, AgoraFreeCredits.swift, TranscriptFormats.swift, AIRequestSupport.swift, AudioPartEncoder.swift, AgoraComponents.swift, AgoraTheme.swift, AudioPlayerManager.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+SwiftMergeGeneratedHeaders /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/TheAgoraLA-Swift.h /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-Swift.h (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-Swift.h -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/TheAgoraLA-Swift.h
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.swiftmodule (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.swiftmodule /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.swiftdoc (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.swiftdoc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.abi.json (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.abi.json /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.swiftsourceinfo (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.swiftsourceinfo /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriver PlaybackFlowTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name PlaybackFlowTests -Onone @/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-upcoming-feature StrictConcurrency -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-Swift.h -working-directory /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-2Q0KJO8O76O5DE5HMPKXRQBJK.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-2NLJBBRF0JZ46.swiftmodule
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-7QATWL54XOCIJUNVO24TGQKYH.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-1I83MGBWU54N1.swiftmodule
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ PlaybackFlowTests (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+
+SwiftCompile normal arm64 Compiling\ PlaybackFlowTests.swift /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+SwiftCompile normal arm64 /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:93:19: warning: main actor-isolated property 'models' can not be referenced from a nonisolated context
+        for vm in models {
+                  ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:89:17: note: property declared here
+    private var models: [PlayerViewModel] = []
+                ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:94:16: warning: call to main actor-isolated instance method 'continuePlayback()' in a synchronous nonisolated context
+            vm.continuePlayback()
+               ^
+TheAgoraLA.PlayerViewModel.continuePlayback:2:26: note: calls to instance method 'continuePlayback()' from outside of its actor context are implicitly asynchronous
+@MainActor internal func continuePlayback()}
+                         ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:95:29: warning: call to main actor-isolated instance method 'pause()' in a synchronous nonisolated context
+            vm.audioManager.pause()
+                            ^
+TheAgoraLA.AudioPlayerManager.pause:2:26: note: calls to instance method 'pause()' from outside of its actor context are implicitly asynchronous
+@MainActor internal func pause()}
+                         ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:95:16: warning: main actor-isolated property 'audioManager' can not be referenced from a nonisolated context
+            vm.audioManager.pause()
+               ^
+TheAgoraLA.PlayerViewModel.audioManager:2:25: note: property declared here
+@MainActor internal let audioManager: TheAgoraLA.AudioPlayerManager}
+                        ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:96:87: warning: main actor-isolated property 'episode' can not be referenced from a nonisolated context
+            UserDefaults.standard.removeObject(forKey: "TheAgoraLA.PromptHistory.\(vm.episode.id.uuidString)")
+                                                                                      ^
+TheAgoraLA.PlayerViewModel.episode:2:36: note: property declared here
+@Published @MainActor internal var episode: TheAgoraLA.Episode { get set }}
+                                   ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:98:9: warning: main actor-isolated property 'models' can not be mutated from a nonisolated context
+        models.removeAll()
+        ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:89:17: note: mutation of this property is only permitted within the actor
+    private var models: [PlayerViewModel] = []
+                ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:99:20: warning: main actor-isolated property 'temporaryFiles' can not be referenced from a nonisolated context
+        for url in temporaryFiles { try? FileManager.default.removeItem(at: url) }
+                   ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:90:17: note: property declared here
+    private var temporaryFiles: [URL] = []
+                ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:100:9: warning: main actor-isolated property 'temporaryFiles' can not be mutated from a nonisolated context
+        temporaryFiles.removeAll()
+        ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:90:17: note: mutation of this property is only permitted within the actor
+    private var temporaryFiles: [URL] = []
+                ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:668:9: warning: call to main actor-isolated class method 'swapSessionProtocols()' in a synchronous nonisolated context
+        swapSessionProtocols()
+        ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:680:24: note: calls to class method 'swapSessionProtocols()' from outside of its actor context are implicitly asynchronous
+    private class func swapSessionProtocols() {
+                       ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:673:9: warning: call to main actor-isolated class method 'swapSessionProtocols()' in a synchronous nonisolated context
+        swapSessionProtocols()
+        ^
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:680:24: note: calls to class method 'swapSessionProtocols()' from outside of its actor context are implicitly asynchronous
+    private class func swapSessionProtocols() {
+                       ^
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for PlaybackFlowTests (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+
+SwiftDriver\ Compilation\ Requirements PlaybackFlowTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name PlaybackFlowTests -Onone @/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-upcoming-feature StrictConcurrency -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-Swift.h -working-directory /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling EasySetupPlanner.swift, EasySetupView.swift, EasyHomeView.swift, AppUpdates.swift, AppUpdateCheck.swift, PodcastImportService.swift, PointsProgressView.swift, PlayerDurationCache.swift, PromptEditorView.swift, NowPlayingManager.swift, SpeechRecognitionManager.swift, TheAgoraLAApp.swift, GeneratedAssetSymbols.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+SwiftMergeGeneratedHeaders /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources/PlaybackFlowTests-Swift.h /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-Swift.h (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-Swift.h -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources/PlaybackFlowTests-Swift.h
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/PlaybackFlowTests.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.swiftmodule (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.swiftmodule /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/PlaybackFlowTests.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/PlaybackFlowTests.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.swiftdoc (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.swiftdoc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/PlaybackFlowTests.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/PlaybackFlowTests.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.abi.json (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.abi.json /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/PlaybackFlowTests.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/PlaybackFlowTests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.swiftsourceinfo (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.swiftsourceinfo /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/PlaybackFlowTests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling ContentView.swift, CloudAnalysisClient.swift, EpisodeTranscriptView.swift, EpisodeStore.swift, InteractivePromptView.swift, MockEpisodeProvider.swift, OpenRouterClient.swift, Models.swift, PlayerView.swift, PlayerViewModel.swift, PointsStore.swift, PodcastBacklogView.swift, PodcastSearchView.swift (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+SwiftDriver\ Compilation TheAgoraLA normal arm64 com.apple.xcode.tools.swift.compiler (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name TheAgoraLA -Onone @/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.SwiftFileList -DDEBUG -enable-upcoming-feature StrictConcurrency -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -F /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-Swift.h -working-directory /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib normal (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -F/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -filelist /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.LinkFileList -install_name @rpath/TheAgoraLA.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.swiftmodule @/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA-linker-args.resp -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib
+
+ConstructStubExecutorLinkFileList /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-ExecutorLinkFileList-normal-arm64.txt (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    construct-stub-executor-link-file-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+
+GenerateDSYMFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app.dSYM /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app.dSYM
+
+Ld /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA normal (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0-simulator -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -F/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker @executable_path/Frameworks -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA-ExecutorLinkFileList-normal-arm64.txt /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA
+
+GenerateDSYMFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app.dSYM /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil -q /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app.dSYM
+
+ExtractAppIntentsMetadata (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.OQgTpW/Metal.xctoolchain --module-name TheAgoraLA --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 16.0 --bundle-identifier com.theagora.la --output /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app --target-triple arm64-apple-ios16.0-simulator --binary-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA_dependency_info.dat --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.SwiftFileList --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA.DependencyMetadataFileList --static-metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/Objects-normal/arm64/TheAgoraLA.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-26 21:04:05.794 appintentsmetadataprocessor[2319:11283] Starting appintentsmetadataprocessor export
+2026-12-26 21:04:05.807 appintentsmetadataprocessor[2319:11283] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/SystemExtensions --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.OQgTpW/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+SwiftDriverJobDiscovery normal arm64 Compiling PlaybackFlowTests.swift (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+
+SwiftDriver\ Compilation PlaybackFlowTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name PlaybackFlowTests -Onone @/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-upcoming-feature StrictConcurrency -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-Swift.h -working-directory /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public -experimental-emit-module-separately -disable-cmo
+
+AppIntentsSSUTraining (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Info.plist --temp-dir-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/ssu --bundle-id com.theagora.la --product-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app --extracted-metadata-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Metadata.appintents --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/TheAgoraLA.build/TheAgoraLA.DependencyMetadataFileList --source-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/Info.plist --archive-ssu-assets
+2026-12-26 21:04:05.860 appintentsnltrainingprocessor[2320:11291] Parsing options for appintentsnltrainingprocessor
+2026-12-26 21:04:05.861 appintentsnltrainingprocessor[2320:11291] Starting AppIntents SSU YAML Generation
+2026-12-26 21:04:05.866 appintentsnltrainingprocessor[2320:11291] No AppShortcuts found - Skipping.
+
+Ld /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/PlaybackFlowTests normal (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0-simulator -bundle -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -filelist /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -bundle_loader /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA -Xlinker -object_path_lto -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.swiftmodule @/Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests-linker-args.resp -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/TheAgoraLA.debug.dylib -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/PlaybackFlowTests
+
+ProcessInfoPlistFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/Info.plist /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/empty-PlaybackFlowTests.plist (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-infoPlistUtility /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/empty-PlaybackFlowTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/Info.plist
+
+ExtractAppIntentsMetadata (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.OQgTpW/Metal.xctoolchain --module-name PlaybackFlowTests --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 16.0 --bundle-identifier com.theagora.la.PlaybackFlowTests --output /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest --target-triple arm64-apple-ios16.0-simulator --binary-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/PlaybackFlowTests --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests_dependency_info.dat --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.SwiftFileList --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests.DependencyMetadataFileList --static-metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/Objects-normal/arm64/PlaybackFlowTests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-26 21:04:06.612 appintentsmetadataprocessor[2326:11316] Starting appintentsmetadataprocessor export
+2026-12-26 21:04:06.614 appintentsmetadataprocessor[2326:11316] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/PlaybackFlowTests --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/Frameworks --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/PlugIns --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/SystemExtensions --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.OQgTpW/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+GenerateDSYMFile /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest.dSYM /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/PlaybackFlowTests (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/PlaybackFlowTests -o /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest.dSYM
+
+AppIntentsSSUTraining (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/Info.plist --temp-dir-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/ssu --bundle-id com.theagora.la.PlaybackFlowTests --product-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest --extracted-metadata-path /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/Metadata.appintents --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Intermediates.noindex/TheAgoraLAPod.build/Debug-iphonesimulator/PlaybackFlowTests.build/PlaybackFlowTests.DependencyMetadataFileList --source-file /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest/Info.plist --archive-ssu-assets
+2026-12-26 21:04:06.638 appintentsnltrainingprocessor[2328:11320] Parsing options for appintentsnltrainingprocessor
+2026-12-26 21:04:06.639 appintentsnltrainingprocessor[2328:11320] Starting AppIntents SSU YAML Generation
+2026-12-26 21:04:06.639 appintentsnltrainingprocessor[2328:11320] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest
+
+Touch /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest (in target 'PlaybackFlowTests' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /usr/bin/touch -c /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app/PlugIns/PlaybackFlowTests.xctest
+
+RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
+
+Validate /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    builtin-validationUtility /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app (in target 'TheAgoraLA' from project 'TheAgoraLAPod')
+    cd /Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public
+    /usr/bin/touch -c /Users/runner/Library/Developer/Xcode/DerivedData/TheAgoraLAPod-cliwfrbwoqbznzgrgrtdddflungm/Build/Products/Debug-iphonesimulator/TheAgoraLA.app
+
+2026-12-26 21:15:42.739827+0000 TheAgoraLA[14496:53117] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-26 21:15:42.984561+0000 TheAgoraLA[14496:53113] [AXCommon] Potential Structural Swift Concurrency Issue: unsafeForcedSync called from Swift Concurrent context.
+2026-12-26 21:15:43.050456+0000 TheAgoraLA[14496:53117] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+Test Suite 'All tests' started at 2026-12-26 21:15:49.900.
+Test Suite 'PlaybackFlowTests.xctest' started at 2026-12-26 21:15:49.901.
+Test Suite 'FreeCreditsTests' started at 2026-12-26 21:15:49.901.
+Test Case '-[PlaybackFlowTests.FreeCreditsTests testAnArchivedPodcastIsNotPrepared]' started.
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:711: error: -[PlaybackFlowTests.FreeCreditsTests testAnArchivedPodcastIsNotPrepared] : failed: caught error: "keychainFailure"
+Test Case '-[PlaybackFlowTests.FreeCreditsTests testAnArchivedPodcastIsNotPrepared]' failed (0.928 seconds).
+Test Case '-[PlaybackFlowTests.FreeCreditsTests testARaisedAllowanceContinuesOnTheNewKey]' started.
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:711: error: -[PlaybackFlowTests.FreeCreditsTests testARaisedAllowanceContinuesOnTheNewKey] : failed: caught error: "keychainFailure"
+Test Case '-[PlaybackFlowTests.FreeCreditsTests testARaisedAllowanceContinuesOnTheNewKey]' failed (0.028 seconds).
+Test Case '-[PlaybackFlowTests.FreeCreditsTests testARequestThatIsTooLargeKeepsTheCreditsAndUsesALighterAI]' started.
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:711: error: -[PlaybackFlowTests.FreeCreditsTests testARequestThatIsTooLargeKeepsTheCreditsAndUsesALighterAI] : failed: caught error: "keychainFailure"
+Test Case '-[PlaybackFlowTests.FreeCreditsTests testARequestThatIsTooLargeKeepsTheCreditsAndUsesALighterAI]' failed (0.160 seconds).
+Test Case '-[PlaybackFlowTests.FreeCreditsTests testASavedEpisodeWithoutQuestionsGetsThem]' started.
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:711: error: -[PlaybackFlowTests.FreeCreditsTests testASavedEpisodeWithoutQuestionsGetsThem] : failed: caught error: "keychainFailure"
+Test Case '-[PlaybackFlowTests.FreeCreditsTests testASavedEpisodeWithoutQuestionsGetsThem]' failed (0.012 seconds).
+Test Case '-[PlaybackFlowTests.FreeCreditsTests testSpentCreditsStillEnd]' started.
+/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/Tests/PlaybackFlowTests.swift:711: error: -[PlaybackFlowTests.FreeCreditsTests testSpentCreditsStillEnd] : failed: caught error: "keychainFailure"
+Test Case '-[PlaybackFlowTests.FreeCreditsTests testSpentCreditsStillEnd]' failed (3.981 seconds).
+Test Suite 'FreeCreditsTests' failed at 2026-12-26 21:15:55.039.
+	 Executed 5 tests, with 5 failures (5 unexpected) in 5.108 (5.138) seconds
+Test Suite 'PlaybackFlowTests' started at 2026-12-26 21:15:55.040.
+Test Case '-[PlaybackFlowTests.PlaybackFlowTests testBundledSampleEpisodeIsReadyWithoutAnAIAccount]' started.
+Test Case '-[PlaybackFlowTests.PlaybackFlowTests testBundledSampleEpisodeIsReadyWithoutAnAIAccount]' passed (0.007 seconds).
+Test Case '-[PlaybackFlowTests.PlaybackFlowTests testDeniedPermissionKeepsQuestionAndAllowsTypedSubmission]' started.
+2026-12-26 21:15:55.353898+0000 TheAgoraLA[14496:53157] [AXCommon] Potential Structural 2026-12-26 21:15:56.108515+0000 TheAgoraLA[14496:47800] [plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x112e34a40> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+Swift Concurrency Issue: unsafeForcedSync called from Swift Concurrent context.
+2026-12-26 21:15:57.890659+0000 TheAgoraLA[14496:47800] [AXCommon] Potential Structural Swift Concurrency Issue: unsafeForcedSync called from Swift Concurrent context.
+2026-12-26 21:15:58.138583+0000 TheAgoraLA[14496:53463] [AQ]        LoudnessManager.mm:1755  ReadPListFile: unable to open stream for LoudnessManager plist
+2026-12-26 21:15:58.139115+0000 TheAgoraLA[14496:53463] [AQ]        LoudnessManager.mm:1261  GetHardwarePlatformKey: cannot get acoustic ID
+2026-12-26 21:15:58.139259+0000 TheAgoraLA[14496:53463] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-26 21:15:58.139391+0000 TheAgoraLA[14496:53463] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-26 21:15:58.148076+0000 TheAgoraLA[14496:53463] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:15:58.173965+0000 TheAgoraLA[14496:53463] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:15:58.276607+0000 TheAgoraLA[14496:53465] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload

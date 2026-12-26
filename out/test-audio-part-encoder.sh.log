@@ -1,0 +1,2 @@
+2026-12-26 21:02:57.131 agora-audio-encoder.RUdhSKymBh[1357:7671] Audio files cannot be non-interleaved. Ignoring setting AVLinearPCMIsNonInterleaved YES.
+PASS: transcription parts are mono, downsampled, correctly timed and 62 KB for 25 seconds.

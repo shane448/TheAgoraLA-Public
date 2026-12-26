@@ -1,0 +1,1 @@
+PASS: hands-free defaults on; explicit off/on choices survive reopening; reading preferences never overwrites a choice.

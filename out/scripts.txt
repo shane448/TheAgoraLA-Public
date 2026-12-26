@@ -1,0 +1,10 @@
+pass Scripts/test-ai-processing-consent.sh
+pass Scripts/test-ai-requests-and-transcripts.sh
+pass Scripts/test-app-update.sh
+pass Scripts/test-audio-part-encoder.sh
+pass Scripts/test-easy-setup.sh
+pass Scripts/test-hands-free-preference.sh
+pass Scripts/test-natural-narration.sh
+FAIL Scripts/test-playback-flow.sh
+pass Scripts/test-prompt-replay.sh
+pass Scripts/test-storage-and-timing.sh
