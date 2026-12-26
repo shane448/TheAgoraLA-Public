@@ -1,0 +1,40 @@
+2026-12-26 21:38:49.584228+0000 TheAgoraLA[3671:17420] [VoiceDBClient] Error fetching voices: DecodingError.dataCorrupted: Data was corrupted. Debug description: Invalid container metadata for _UnkeyedDecodingContainer, found keyedGraphEncodingNodeID. Using fallback voices.
+2026-12-26 21:38:49.590146+0000 TheAgoraLA[3671:17420] [VoiceDBClient] Error fetching voices: DecodingError.dataCorrupted: Data was corrupted. Debug description: Invalid container metadata for _UnkeyedDecodingContainer, found keyedGraphEncodingNodeID. Using fallback voices.
+2026-12-26 21:38:49.594997+0000 TheAgoraLA[3671:17420] [VoiceDBClient] Error fetching locales: DecodingError.keyNotFound: Key 'codingKey: CodingKeys(stringValue: "primary", intValue: nil)' not found in keyed decoding container. Debug description: Missing key. Using fallback locales.
+2026-12-26 21:38:49.605774+0000 TheAgoraLA[3671:19816] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:38:49.606330+0000 TheAgoraLA[3671:19816] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:38:49.607955+0000 TheAgoraLA[3671:18737] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-26 21:38:49.608282+0000 TheAgoraLA[3671:18737] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-26 21:38:49.612931+0000 TheAgoraLA[3671:18737] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:38:49.616684+0000 TheAgoraLA[3671:18737] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:38:51.153083+0000 TheAgoraLA[3671:18189] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+Test Case '-[PlaybackFlowTests.PlaybackFlowTests testWrittenFeedbackWaitsForContinueAtEveryDetailLevel]' passed (14.486 seconds).
+Test Suite 'PlaybackFlowTests' passed at 2026-12-26 21:38:54.398.
+	 Executed 27 tests, with 0 failures (0 unexpected) in 41.525 (41.554) seconds
+Test Suite 'PlaybackFlowTests.xctest' passed at 2026-12-26 21:38:54.398.
+	 Executed 32 tests, with 0 failures (0 unexpected) in 47.363 (47.423) seconds
+Test Suite 'All tests' passed at 2026-12-26 21:38:54.399.
+	 Executed 32 tests, with 0 failures (0 unexpected) in 47.363 (47.424) seconds
+2026-12-26 21:38:54.418932+0000 TheAgoraLA[3671:18178] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:38:54.418988+0000 TheAgoraLA[3671:18290] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:38:54.513626+0000 TheAgoraLA[3671:18735] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:38:54.514198+0000 TheAgoraLA[3671:18290] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:38:54.524731+0000 TheAgoraLA[3671:22153] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:38:54.524922+0000 TheAgoraLA[3671:21380] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:38:54.525209+0000 TheAgoraLA[3671:18178] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:38:54.525671+0000 TheAgoraLA[3671:18290] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:38:54.525757+0000 TheAgoraLA[3671:19817] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:38:54.526222+0000 TheAgoraLA[3671:22156] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-26 21:38:54.526348+0000 TheAgoraLA[3671:19817] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:38:54.526384+0000 TheAgoraLA[3671:18735] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-26 21:38:54.546862+0000 TheAgoraLA[3671:21380] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-262026-12-26 21:38:55.865 xcodebuild[1420:7448] [MT] IDETestOperationsObserverDebug: 231.559 elapsed -- Testing started completed.
+2026-12-26 21:38:55.865 xcodebuild[1420:7448] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 21:38:55.865 xcodebuild[1420:7448] [MT] IDETestOperationsObserverDebug: 231.559 sec, +231.559 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/TheAgoraLA-Public/TheAgoraLA-Public/build/Logs/Test/Test-TheAgoraLA-2026.12.26_21-34-04-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
