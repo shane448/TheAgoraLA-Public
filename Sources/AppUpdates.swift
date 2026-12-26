@@ -161,8 +161,17 @@ extension AppUpdates: UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions { [.banner, .list] }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.notification.request.identifier == Self.notificationID else { return }
-        await openAppStore()
+    /// Not the `async` version, which answers iOS from a background thread. iOS expects this answer on the main one.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let isAppUpdate = response.notification.request.identifier == Self.notificationID
+        nonisolated(unsafe) let done = completionHandler
+        Task { @MainActor in
+            if isAppUpdate { openAppStore() }
+            done()
+        }
     }
 }
