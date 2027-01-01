@@ -118,6 +118,7 @@ struct EasyLibraryCard: View {
     let onDelete: (UUID) -> Void
 
     @ObservedObject private var backlog = PodcastBacklogStore.shared
+    @ObservedObject private var downloads = EpisodeDownloads.shared
     @StateObject private var swipe = EasySwipeState()
     @State private var pendingWork: EasyWork?
     @State private var showsAll = false
@@ -213,7 +214,7 @@ struct EasyLibraryCard: View {
         } label: {
             EasyPodcastRow(
                 entry: .episode(episode),
-                note: hasQuestions ? nil : "Tap to add questions",
+                note: hasQuestions ? (downloads.localURL(for: episode) != nil ? "Downloaded · Ready offline" : nil) : "Tap to add questions",
                 symbol: !hasQuestions ? "plus.circle.fill" : isCurrent && isPlaying ? "pause.circle.fill" : "play.circle.fill"
             )
         }

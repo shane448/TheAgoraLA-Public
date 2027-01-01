@@ -97,6 +97,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
     let microphoneLevel = MicrophoneLevelMonitor()
     private let aiService: any AnswerEvaluating
     private let narrator: any PromptNarrating
+    private let downloads: EpisodeDownloads
     private let now: () -> Date
     private var narrationID: UUID?
     private var narrationTask: Task<Void, Never>?
@@ -157,12 +158,14 @@ final class PlayerViewModel: NSObject, ObservableObject {
         speechManager: (any SpeechRecognizing)? = nil,
         aiService: any AnswerEvaluating = AIService(),
         narrator: (any PromptNarrating)? = nil,
+        downloads: EpisodeDownloads? = nil,
         now: @escaping () -> Date = Date.init
     ) {
         let speechManager = speechManager ?? SpeechRecognitionManager()
         self.speechManager = speechManager
         self.aiService = aiService
         self.narrator = narrator ?? PromptNarrator()
+        self.downloads = downloads ?? .shared
         self.now = now
         // Listing installed voices can take a moment, so it happens off the launch path.
         narrationVoiceOptions = [Self.automaticVoiceOption]
@@ -184,9 +187,13 @@ final class PlayerViewModel: NSObject, ObservableObject {
         super.init()
         loadPromptHistory(for: episode)
         if !episode.audioURL.isFileURL {
-            audioManager.load(url: episode.audioURL)
+            audioManager.load(url: self.downloads.playbackURL(for: episode))
         }
         loadNarrationVoiceOptions()
+
+        self.downloads.$revision.dropFirst()
+            .sink { [weak self] _ in self?.refreshDownloadedAudio() }
+            .store(in: &cancellables)
 
         // Only coarse changes are republished by this view model. The position ticks
         // several times a second, so the slider and clock observe audioManager directly
@@ -332,7 +339,6 @@ final class PlayerViewModel: NSObject, ObservableObject {
             guard drivingModeEnabled, promptSessionGeneration == authorizationSession else { return }
             guard authorized else {
                 drivingModeEnabled = false
-                HandsFreePreference.setEnabled(false)
                 handsFreeNeedsSettings = speechManager.authorizationNeedsSettings
                 drivingStatusText = "Allow Microphone and Speech Recognition in Settings to use hands-free mode."
                 return
@@ -351,7 +357,8 @@ final class PlayerViewModel: NSObject, ObservableObject {
             evaluationID = nil
             isEvaluating = false
         }
-        let playerNeedsReload = !updated.audioURL.isFileURL && audioManager.loadedURL != updated.audioURL
+        let playbackURL = downloads.playbackURL(for: updated)
+        let playerNeedsReload = !updated.audioURL.isFileURL && audioManager.loadedURL != playbackURL
         let timingSignature = Self.timingSignature(for: updated)
         let timingChanged = timingSignature != promptTimingSignature
         let metadataChanged = episode.title != updated.title || episode.artworkURL != updated.artworkURL
@@ -374,7 +381,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
             if updated.audioURL.isFileURL {
                 audioManager.pause()
             } else {
-                audioManager.load(url: updated.audioURL)
+                audioManager.load(url: playbackURL)
             }
             isChangingEpisode = false
             isShowingCheckInOnLockScreen = false
@@ -390,7 +397,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
                 persistPlaybackPosition(force: true)
                 isChangingEpisode = true
                 preparePlaybackRestore(for: updated)
-                audioManager.load(url: updated.audioURL)
+                audioManager.load(url: playbackURL)
                 audioManager.setPlaybackHeld(showPrompt)
                 isChangingEpisode = false
                 PlayerDurationCache.shared.duration = 0
@@ -494,6 +501,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
     /// Continue remains the explicit way to leave an active check-in.
     func play() {
         if showPrompt, activePrompt != nil { return }
+        refreshDownloadedAudio()
         audioManager.setPlaybackHeld(false)
         prefetchUpcomingPromptNarration()
         audioManager.play()
@@ -502,10 +510,19 @@ final class PlayerViewModel: NSObject, ObservableObject {
     /// Reloads a stream that failed at the listener's place, then resumes it unless a
     /// check-in is holding playback.
     func retryPlayback() {
+        refreshDownloadedAudio()
         audioManager.reloadAfterError()
         if !(showPrompt && activePrompt != nil) {
             play()
         }
+    }
+
+    private func refreshDownloadedAudio() {
+        guard !episode.audioURL.isFileURL else { return }
+        let url = downloads.playbackURL(for: episode)
+        guard audioManager.loadedURL != url else { return }
+        persistPlaybackPosition(force: true)
+        audioManager.replaceSource(url: url)
     }
 
     // MARK: Remote controls (lock screen, AirPods, CarPlay, steering wheel)
@@ -991,7 +1008,6 @@ final class PlayerViewModel: NSObject, ObservableObject {
             if speechManager.authorizationNeedsSettings {
                 drivingPromptState = .idle
                 drivingModeEnabled = false
-                HandsFreePreference.setEnabled(false)
                 handsFreeNeedsSettings = true
                 drivingStatusText = "Microphone and Speech Recognition access must be enabled in Settings."
             } else {
@@ -1188,7 +1204,13 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
     func appDidBecomeActive() {
         Task { await CloudAnalysisClient.retryAcknowledgements() }
+        refreshDownloadedAudio()
         restorePlaybackPositionIfReady(duration: audioManager.duration)
+        // A permission failure temporarily exposes typing, but must not overwrite the
+        // listener's saved hands-free choice. Returning from Settings restores it.
+        if handsFreeNeedsSettings, HandsFreePreference.isEnabled(), !speechManager.authorizationNeedsSettings {
+            setHandsFreeMode(true)
+        }
         guard handsFreePausedForInterruption, !audioInterruptionActive else { return }
         handsFreePausedForInterruption = false
         guard drivingModeEnabled, showPrompt, let activePrompt else { return }
@@ -1412,7 +1434,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
         guard duration.isFinite, duration > 1,
               let pending = pendingPlaybackRestore,
               pending.episodeID == episode.id,
-              audioManager.loadedURL == episode.audioURL else { return }
+              audioManager.loadedURL == downloads.playbackURL(for: episode) else { return }
 
         let target = min(max(pending.position, 0), duration)
         pendingPlaybackRestore = nil
@@ -1429,7 +1451,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
               !isApplyingPlaybackRestore,
               pendingPlaybackRestore == nil,
               !episode.audioURL.isFileURL,
-              audioManager.loadedURL == episode.audioURL else { return }
+              audioManager.loadedURL == downloads.playbackURL(for: episode) else { return }
 
         let rawPosition = audioManager.currentTime
         guard rawPosition.isFinite, rawPosition >= 0 else { return }

@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        D70100000000000000000002 /* EpisodeDownloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70100000000000000000012 /* EpisodeDownloadTests.swift */; };
+        D70100000000000000000001 /* EpisodeDownloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70100000000000000000011 /* EpisodeDownloads.swift */; };
         A71000000000000000000001 = {isa = PBXBuildFile; fileRef = A71000000000000000000002; };
         A71000000000000000000003 = {isa = PBXBuildFile; fileRef = A71000000000000000000004; };
 		E61000000000000000000001 /* NaturalNarrationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E61000000000000000000002 /* NaturalNarrationService.swift */; };
@@ -51,6 +53,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+        D70100000000000000000012 /* EpisodeDownloadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/EpisodeDownloadTests.swift; sourceTree = SOURCE_ROOT; };
+        D70100000000000000000011 /* EpisodeDownloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeDownloads.swift; sourceTree = "<group>"; };
         A71000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptNarrator.swift; sourceTree = "<group>"; };
         A71000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/PlaybackFlowTests.swift; sourceTree = SOURCE_ROOT; };
         A71000000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = PlaybackFlowTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -114,6 +118,7 @@
 			isa = PBXGroup;
 			children = (
                 A71000000000000000000004 /* PlaybackFlowTests.swift */,
+                D70100000000000000000012 /* EpisodeDownloadTests.swift */,
 				AAA180B6519E49E782DD73EA /* Sources */,
 				79EBDDFF622C4796A7BF4FEC /* TheAgoraLA */,
 				883F0EE7366240D68BDE555E /* Products */,
@@ -143,6 +148,7 @@
 		AAA180B6519E49E782DD73EA /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+                D70100000000000000000011 /* EpisodeDownloads.swift */,
                 A71000000000000000000002 /* PromptNarrator.swift */,
 				E61000000000000000000002 /* NaturalNarrationService.swift */,
 				B202C0017A1E4A8B9C0D1E11 /* AIAccountStore.swift */,
@@ -262,11 +268,12 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-        A71000000000000000000012 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A71000000000000000000003, ); runOnlyForDeploymentPostprocessing = 0; };
+        A71000000000000000000012 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A71000000000000000000003, D70100000000000000000002, ); runOnlyForDeploymentPostprocessing = 0; };
 		366E206C738543D097E2440B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+                D70100000000000000000001 /* EpisodeDownloads.swift in Sources */,
                 A71000000000000000000001 /* PromptNarrator.swift in Sources */,
 				E61000000000000000000001 /* NaturalNarrationService.swift in Sources */,
 				B202C0017A1E4A8B9C0D1E01 /* AIAccountStore.swift in Sources */,

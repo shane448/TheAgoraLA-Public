@@ -41,7 +41,7 @@ final class AudioPlayerManager: ObservableObject {
 
     // MARK: - Loading
 
-    func load(url: URL) {
+    func load(url: URL, initialPosition: Double = 0) {
         loadGeneration += 1
         let generation = loadGeneration
 
@@ -58,7 +58,7 @@ final class AudioPlayerManager: ObservableObject {
         pendingSeek = nil
 
         isPlaying = false
-        currentTime = 0
+        currentTime = initialPosition
         duration = 0
         playbackError = nil
         loadedURL = nil
@@ -162,17 +162,25 @@ final class AudioPlayerManager: ObservableObject {
     }
 
     /// Rebuilds a stream that failed (a dropped connection, a tunnel) at the listener's
-    /// place. It does not start playback; callers decide whether a check-in is holding it.
+    /// place, preserving the playback state and any check-in hold.
     func reloadAfterError() {
         guard let url = loadedURL else { return }
+        replaceSource(url: url)
+    }
+
+    /// Swap a stream for its complete download without losing position, playback or
+    /// the check-in hold. Publish only the restored clock, never a transient zero.
+    func replaceSource(url: URL) {
         let resumeAt = currentTime
         let knownDuration = duration
         let held = playbackIsHeld
-        load(url: url)
+        let resumePlaying = isPlaying
+        load(url: url, initialPosition: resumeAt)
         playbackIsHeld = held
         // It's the same audio, so the slider keeps its length instead of jumping.
         duration = knownDuration
         seek(to: resumeAt)
+        if resumePlaying, !held { play() }
     }
 
     // MARK: - Transport

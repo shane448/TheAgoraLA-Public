@@ -111,6 +111,9 @@ struct PlayerView: View {
                         .toggleStyle(SwitchToggleStyle(tint: playerAccent))
                         .accessibilityLabel("Complete Hands-Free")
                     }
+
+                    Divider()
+                    EpisodeDownloadControl(episode: viewModel.episode)
                 }
             }
             .animation(.easeInOut(duration: 0.4), value: viewModel.drivingModeEnabled)
@@ -245,6 +248,66 @@ struct PlayerView: View {
 
     private var playerAccentGradient: LinearGradient {
         viewModel.drivingModeEnabled ? AgoraTheme.handsFreeAccentGradient : AgoraTheme.accentGradient
+    }
+}
+
+/// Only complete, durable files earn the offline label. An interrupted transfer
+/// remains retryable and never masquerades as a downloaded episode.
+private struct EpisodeDownloadControl: View {
+    let episode: Episode
+    @ObservedObject private var downloads = EpisodeDownloads.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            switch downloads.status(for: episode) {
+            case .downloaded:
+                HStack {
+                    Label("Downloaded · Ready Offline", systemImage: "checkmark.circle.fill")
+                        .font(AgoraTheme.footnoteFont)
+                        .foregroundStyle(AgoraTheme.accentText)
+                    Spacer()
+                    Menu {
+                        Button("Remove Download", role: .destructive) { downloads.removeDownload(for: episode.id) }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Download options")
+                }
+            case .downloading(let progress):
+                HStack {
+                    Text(progress.map { "Downloading \(Int($0 * 100))%" } ?? "Downloading Episode…")
+                        .font(AgoraTheme.footnoteFont)
+                    Spacer()
+                    Button("Cancel") { downloads.cancelDownload(for: episode.id) }
+                        .font(AgoraTheme.buttonFont)
+                        .agoraMinimumTapTarget()
+                }
+                ProgressView(value: progress)
+                Text("Keep Agora open until the download finishes.")
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+            case .notDownloaded:
+                downloadButton("Download Full Episode")
+                Text("Save the audio on this device to listen without internet.")
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+            case .failed(let message):
+                Text(message)
+                    .font(AgoraTheme.footnoteFont)
+                    .foregroundStyle(AgoraTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                downloadButton("Retry Download")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func downloadButton(_ title: String) -> some View {
+        Button { downloads.startDownload(episode) } label: {
+            Label(title, systemImage: "arrow.down.circle")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(AgoraOutlineButtonStyle())
     }
 }
 

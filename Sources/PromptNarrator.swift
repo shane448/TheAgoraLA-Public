@@ -43,8 +43,8 @@ final class BackgroundActivityLease {
 /// Owns one narration at a time. Cancellation, silence, and decoding errors are never success.
 @MainActor
 final class PromptNarrator: NSObject, PromptNarrating {
-    /// Feedback can't be prepared ahead, so it waits this long for the natural voice
-    /// before the device voice reads it instead.
+    /// Both questions and feedback have a bounded wait, including a question whose
+    /// prefetch was interrupted. Then an installed voice keeps hands-free moving.
     private static let unpreparedClipDeadline: UInt64 = 4_000_000_000
 
     private let synthesizer = AVSpeechSynthesizer()
@@ -97,12 +97,10 @@ final class PromptNarrator: NSObject, PromptNarrating {
             self.startSpeech(text: text, voice: voice ?? AVSpeechSynthesisVoice(language: "en-US"), id: id)
         }
 
-        if !persist {
-            deadline = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: Self.unpreparedClipDeadline)
-                guard !Task.isCancelled, let self, self.requestID == id, self.player == nil else { return }
-                readWithDeviceVoice("Reading with the device voice.")
-            }
+        deadline = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: Self.unpreparedClipDeadline)
+            guard !Task.isCancelled, let self, self.requestID == id, self.player == nil else { return }
+            readWithDeviceVoice("Reading with the device voice.")
         }
 
         preparation = Task { [weak self] in

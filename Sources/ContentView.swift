@@ -219,6 +219,7 @@ struct ContentView: View {
     private func delete(episodeID: UUID) {
         episodeStore.deleteSavedEpisode(id: episodeID)
         viewModel.updateEpisode(episodeStore.episode)
+        EpisodeDownloads.shared.removeDownload(for: episodeID)
         viewModel.forgetProgress(for: episodeID)
     }
 

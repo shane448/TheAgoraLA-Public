@@ -226,6 +226,48 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertTrue(h.vm.showPrompt)
     }
 
+    func testHandsFreeRecoversAfterReturningFromPermissionSettings() async throws {
+        HandsFreePreference.setEnabled(true)
+        let h = try await makeHarness()
+        h.speech.canStart = false
+        h.speech.authorizationNeedsSettings = true
+        h.narrator.finish()
+        await eventually { h.vm.handsFreeNeedsSettings }
+        XCTAssertTrue(HandsFreePreference.isEnabled(), "A permission failure must not persist an off choice")
+        XCTAssertFalse(h.vm.drivingModeEnabled) // Typing remains available meanwhile.
+        XCTAssertTrue(h.vm.audioManager.playbackIsHeld)
+
+        h.speech.canStart = true
+        h.speech.authorizationNeedsSettings = false
+        h.vm.appDidBecomeActive()
+        await eventually { h.vm.drivingPromptState == .announcingPrompt }
+        XCTAssertTrue(h.vm.drivingModeEnabled)
+        XCTAssertFalse(h.vm.handsFreeNeedsSettings)
+        await beginAnswer(h)
+        await submitBySilence(h)
+        await eventually { h.vm.drivingPromptState == .speakingFeedback }
+        h.narrator.finish()
+        await eventually { !h.vm.showPrompt }
+        XCTAssertTrue(h.vm.audioManager.isPlaying)
+    }
+
+    func testExplicitlyTurningHandsFreeOffPreventsPermissionRecoveryFromEnablingIt() async throws {
+        HandsFreePreference.setEnabled(true)
+        let h = try await makeHarness()
+        h.speech.canStart = false
+        h.speech.authorizationNeedsSettings = true
+        h.narrator.finish()
+        await eventually { h.vm.handsFreeNeedsSettings }
+        h.vm.setHandsFreeMode(false)
+        h.speech.authorizationNeedsSettings = false
+        h.vm.appDidBecomeActive()
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertFalse(h.vm.drivingModeEnabled)
+        XCTAssertTrue(h.vm.audioManager.playbackIsHeld)
+        XCTAssertEqual(h.narrator.readings.count, 1)
+        HandsFreePreference.setEnabled(true)
+    }
+
     func testTwoEmptyListeningAttemptsNeverResumePodcast() async throws {
         let h = try await makeHarness()
         await beginAnswer(h)
