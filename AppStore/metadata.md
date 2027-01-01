@@ -5,7 +5,7 @@
 - App name: Agora Interactive Podcast
 - Bundle ID: com.theagora.la
 - SKU: THEAGORALA-IOS-001
-- Version: 1.0.6 (build 9)
+- Version: 1.0.7 (build 10)
 - Primary language: English (U.S.)
 - Primary category: Education
 - Secondary category: Entertainment
@@ -19,13 +19,13 @@ Listen. Recall. Understand.
 
 Promotional text (170 characters maximum):
 
-Turn any podcast episode into a focused learning session with a useful brief, full transcript, episode-specific questions, and constructive answer feedback.
+Download full podcast episodes for offline listening, then answer spoken check-ins hands-free and hear feedback as you learn.
 
 Keywords (100 characters maximum):
 
 podcast,learning,quiz,transcript,listening,recall,education,audio,comprehension,AI
 
-Description (as submitted in App Store Connect for 1.0.6 on December 24, 2026):
+Description (prepared for App Store Connect 1.0.7):
 
 The Agora LA helps you listen with purpose.
 
@@ -42,6 +42,8 @@ WHAT YOU CAN DO
 • Generate a concise, useful episode brief
 • View the full transcript
 • Study with questions created specifically for that episode
+• Download full episodes to listen offline, with your place saved
+• Answer spoken check-in questions hands-free, with automatic listening, submission, and feedback
 • Type or speak an answer
 • Receive AI feedback based on the podcast-supported answer
 • Track Agora Points and progress through achievement levels
@@ -52,15 +54,16 @@ The Agora is fully free and contains no in-app purchases, subscriptions, or paid
 
 Podcast availability depends on the publisher and whether the episode page, feed, transcript, or audio is publicly accessible. AI can make mistakes, so use the full transcript to verify important details.
 
-What's New in This Version (1.0.6):
+What's New in This Version (1.0.7):
 
-A simpler Agora. Pick a podcast, press play, and answer questions as you listen.
+Download full episodes and keep listening without an internet connection.
 
-• New three-step setup: search for a show, choose a popular one, or paste a link
-• My Podcasts now sits right on the home screen
-• Swipe left on a podcast to archive it. It waits in your Backlog, with your questions, answers and place saved, and the Backlog button is always at the top of the home screen
-• Better questions by default, from stronger AI
-• Steadier playback controls that no longer jump when you tap Play
+• Tap Download Full Episode in the player, and wait for Ready Offline before disconnecting
+• Downloaded episodes stay on your device after reopening the app and remember your place
+• Clear download progress, cancellation, retry, and removal controls
+• More reliable hands-free check-ins: hear the question, speak your answer, pause to submit, and hear feedback automatically
+• Hands-free recovers when microphone permissions are restored
+• Faster fallback to an installed voice when online narration is unavailable
 
 ## URLs
 

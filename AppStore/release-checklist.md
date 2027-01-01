@@ -1,4 +1,4 @@
-# Release Checklist - 1.0.6 (9)
+# Release Checklist - 1.0.7 (10)
 
 This is a submission checklist, not a declaration that all manual checks have
 passed. See `release-audit-2026-10-08.md` for verified results and remaining gates.
@@ -39,7 +39,8 @@ passed. See `release-audit-2026-10-08.md` for verified results and remaining gat
 - Swipe left on a podcast and tap the yellow Archive button; confirm it leaves My Podcasts, appears in the Backlog, and is still there after a relaunch.
 - Archive the podcast that is playing; confirm playback stops, the next podcast loads paused, and the archived one resumes at its place when played from the Backlog.
 - Confirm the Backlog button is in the home header on first launch, while listening and during a check-in.
-- Test lock-screen hands-free narration, spoken answers, real interruptions, grading, feedback and playback resumption on a physical iPhone. Verify podcast audio never overlaps feedback.
+- Download a full episode, wait for Ready Offline, disconnect, reopen the app and confirm playback and position restore without a connection. Cancel and retry a download, and remove its audio while keeping its questions and answers.
+- Test lock-screen hands-free narration, spoken answers, real interruptions, grading, feedback and playback resumption on a physical iPhone. Verify podcast audio never overlaps feedback, and verify returning from Settings after restoring microphone permissions resumes hands-free.
 - Test poor connectivity, expiration, server cancellation, app termination and retries without duplicate paid jobs.
 - Test Delete My Cloud Data and verify that local episodes remain available.
 - Confirm podcast audio and transcripts pass through the encrypted Agora cloud job only to the provider authorized by the listener, credentials are erased at job completion, and cloud job records expire within seven days.
